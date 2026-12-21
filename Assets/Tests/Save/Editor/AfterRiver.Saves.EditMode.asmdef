@@ -1,0 +1,14 @@
+{
+    "name": "AfterRiver.Saves.EditMode",
+    "rootNamespace": "AfterRiver.Tests",
+    "references": [
+        "AfterRiver.Saves"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "autoReferenced": false
+}

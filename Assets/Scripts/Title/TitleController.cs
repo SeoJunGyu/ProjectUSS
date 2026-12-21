@@ -1,4 +1,7 @@
+using System.IO;
+using AfterRiver.Saves;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Audio;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -23,11 +26,11 @@ namespace AfterRiver.Presentation
         [SerializeField] private Text heading;
         [SerializeField] private Text body;
         [SerializeField] private GameObject records;
-        [SerializeField] private GameObject settings;
-        [SerializeField] private TitleVolumeSlider masterVolume;
-        [SerializeField] private TitleVolumeSlider musicVolume;
-        [SerializeField] private TitleVolumeSlider effectsVolume;
-        [SerializeField] private TitleButton motion;
+        [SerializeField] private SettingsPanel settings;
+        [SerializeField] private TitleContrast contrast;
+        [SerializeField] private UiPalette palette;
+        [SerializeField] private CanvasGroup fade;
+        [SerializeField] private Text slotLabel;
         [SerializeField] private TitleButton accept;
         [SerializeField] private TitleButton back;
 
@@ -40,16 +43,9 @@ namespace AfterRiver.Presentation
         private TitleButton[] buttons;
         private TitleButton lastChoice;
         private ScreenState state;
-        private struct Preferences
-        {
-            public int master;
-            public int music;
-            public int effects;
-            public bool reduceMotion;
-        }
-
-        private Preferences applied = new Preferences { master = 80, music = 100, effects = 100 };
-        private Preferences preview;
+        private SaveService save;
+        private GamePreferences applied;
+        public GamePreferences Settings => applied;
         private TitleVolumeSlider[] sliders;
         private int lastInputFrame = -1;
         private double nextSoundTime;
@@ -112,8 +108,11 @@ namespace AfterRiver.Presentation
         private void InitializeGame()
         {
             hasStarted = true;
-            CheckSaveSlot();
+            save = new SaveService(GetSaveDirectory());
+            save.LoadProfile();
+            applied = save.Current.settings;
             ApplyPresentation(applied);
+            RefreshTitle();
             lastChoice = firstVoyage;
             state = ScreenState.Arrival;
             dialog.SetActive(false);
@@ -122,14 +121,43 @@ namespace AfterRiver.Presentation
             Focus(skip);
         }
 
-        private void CheckSaveSlot()
+        private static string GetSaveDirectory()
         {
-            // Phase 2에서 검증을 마친 항해 기록이 있을 때만 활성화한다.
-            resume.interactable = false;
+#if UNITY_EDITOR || DEBUG || UNITY_INCLUDE_INSTRUMENTATION
+            // 자동 검사는 사용자 프로필을 읽거나 쓰지 않는다.
+            string[] args = System.Environment.GetCommandLineArgs();
+            if (Debug.isDebugBuild && !Application.isEditor && System.Array.IndexOf(args, "-checkTitle") >= 0)
+            {
+                int index = System.Array.IndexOf(args, "-testProfile");
+                if (index < 0 || index + 1 >= args.Length || !System.Guid.TryParse(args[index + 1], out var id))
+                {
+                    id = System.Guid.NewGuid();
+                }
+
+                return Path.Combine(Application.dataPath, "..", "Checks", "Profiles", id.ToString("N"));
+            }
+#endif
+            return Application.persistentDataPath;
+        }
+
+        private void RefreshTitle()
+        {
+            resume.interactable = save.Current.HasVoyage;
+            slotLabel.text = save.Current.HasVoyage ? "항해 기록 있음" : "항해 기록 없음";
         }
 
         private void Update()
         {
+            if (Keyboard.current != null && Keyboard.current.f11Key.wasPressedThisFrame)
+            {
+                Screen.fullScreenMode = Screen.fullScreen ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
+            }
+
+            if (dialog.activeSelf && fade.alpha < 1)
+            {
+                fade.alpha = Mathf.Min(1, fade.alpha + Time.unscaledDeltaTime * 8);
+            }
+
             if (state == ScreenState.Arrival && opening.HasArrived)
             {
                 ShowTitle();
@@ -147,8 +175,12 @@ namespace AfterRiver.Presentation
             lastInputFrame = Time.frameCount;
             arrival.SetActive(false);
             menu.gameObject.SetActive(true);
-            menu.alpha = applied.reduceMotion ? 1 : 0.05f;
+            menu.alpha = applied.reduceMotion || !applied.transitions ? 1 : 0.05f;
             ReturnToTitle();
+            if (save.IsReadOnly)
+            {
+                hint.text = save.Error;
+            }
         }
 
         private void ReturnToTitle()
@@ -179,7 +211,7 @@ namespace AfterRiver.Presentation
                 {
                     TitleAction.Depart => "사공을 만나 첫 항해를 준비하세요.",
                     TitleAction.Ledger => "강에서 건져 올린 기억을 확인하세요.",
-                    TitleAction.Settings => "소리의 크기와 배경 움직임을 조절하세요.",
+                    TitleAction.Settings => "화면과 소리, 인양 조작을 설정하세요.",
                     TitleAction.Storage => "이 기기에 남아 있는 항해 기록을 확인하세요.",
                     TitleAction.Quit => "나루터를 떠나 게임을 종료합니다.",
                     _ => "진행 중인 항해가 없습니다."
@@ -226,6 +258,18 @@ namespace AfterRiver.Presentation
                 return;
             }
 
+            if (state == ScreenState.Settings && settings.IsChoosingColor &&
+                (action == TitleAction.Accept || action == TitleAction.Back))
+            {
+                settings.EndColorEdit(action == TitleAction.Accept);
+                UiTheme.Apply(palette, settings.Draft.colorVision);
+                heading.text = "환경설정";
+                accept.SetLabel("적용");
+                Focus(settings.ColorPicker);
+                uiSound.PlayOneShot(selectSound, 0.22f);
+                return;
+            }
+
             if (action == TitleAction.Back)
             {
                 ApplyPresentation(applied);
@@ -263,17 +307,13 @@ namespace AfterRiver.Presentation
                 case TitleAction.Settings:
                     state = ScreenState.Settings;
                     heading.text = "환경설정";
-                    body.text = "이 설정은 게임을 종료할 때까지 유지됩니다.";
-                    preview = applied;
-                    masterVolume.ShowLevel(preview.master);
-                    musicVolume.ShowLevel(preview.music);
-                    effectsVolume.ShowLevel(preview.effects);
-                    motion.SetLabel(preview.reduceMotion ? "켜짐" : "꺼짐");
+                    settings.BeginEdit(applied, accept);
                     break;
+                case TitleAction.Continue:
                 case TitleAction.Storage:
                     state = ScreenState.Storage;
                     heading.text = "저장 파일 관리";
-                    body.text = "저장된 항해가 없습니다.\n\n항해 저장과 불러오기는 개발 중입니다.";
+                    body.text = DescribeSave();
                     break;
                 case TitleAction.Quit:
                     state = ScreenState.Quit;
@@ -288,42 +328,88 @@ namespace AfterRiver.Presentation
             menu.interactable = false;
             menu.blocksRaycasts = false;
             bool isSettings = state == ScreenState.Settings;
-            body.fontSize = isSettings ? 20 : 24;
-            float textY = isSettings ? 84 : state == ScreenState.Ledger ? 108 : 181;
+            fade.alpha = applied.transitions && !applied.reduceMotion ? 0.25f : 1;
+            body.fontSize = isSettings ? 18 : 24;
+            // 환경설정만 세로 공간을 늘리고 팝업 중심과 하단 여백은 그대로 유지한다.
+            float extraHeight = isSettings ? 94 : 0;
+            var panel = (RectTransform)body.transform.parent;
+            panel.sizeDelta = new Vector2(800, 460 + extraHeight);
+            panel.anchoredPosition = new Vector2(240, -130 + extraHeight * 0.5f);
+            float textY = isSettings ? 395 : state == ScreenState.Ledger ? 108 : 181;
             body.rectTransform.anchoredPosition = new Vector2(30, -textY);
             records.SetActive(state == ScreenState.Ledger);
-            settings.SetActive(state == ScreenState.Settings);
+            settings.gameObject.SetActive(isSettings);
             accept.gameObject.SetActive(canAccept);
             accept.SetLabel(state == ScreenState.Quit ? "종료" : "적용");
             back.SetLabel(canAccept ? "취소" : "돌아가기");
             // 확인은 왼쪽, 취소와 아니요는 오른쪽에 둔다. 단독 복귀 버튼만 중앙이다.
             float backX = canAccept ? 404 : 304;
-            ((RectTransform)back.transform).anchoredPosition = new Vector2(backX, -370);
-            ((RectTransform)accept.transform).anchoredPosition = new Vector2(204, -370);
+            ((RectTransform)back.transform).anchoredPosition = new Vector2(backX, -370 - extraHeight);
+            ((RectTransform)accept.transform).anchoredPosition = new Vector2(204, -370 - extraHeight);
             dialog.SetActive(true);
             // 종료는 왼쪽에 두되 연속 입력으로 게임이 닫히지 않게 취소부터 선택한다.
-            Focus(isSettings ? masterVolume : back);
+            Focus(isSettings ? settings.SelectedTab : back);
             uiSound.PlayOneShot(confirmSound, 0.33f);
+        }
+
+        private string DescribeSave()
+        {
+            if (save.IsReadOnly)
+            {
+                return save.Error + "\n기존 파일은 그대로 보존됩니다.";
+            }
+
+            if (save.Current.sequence == 0)
+            {
+                return "저장된 기록이 없습니다.\n\n환경설정에서 적용을 누르면 첫 기록이 만들어집니다.";
+            }
+
+            var saved = System.DateTime.Parse(save.Current.savedUtc, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind).ToLocalTime();
+            string voyage = save.Current.HasVoyage ? "저장된 항해가 있습니다." : "진행 중인 항해가 없습니다.";
+            return $"최근 저장    {saved:yyyy.MM.dd   HH:mm:ss}\n\n환경설정 저장 완료   ·   {voyage}";
         }
 
         private void EditPreferences(TitleAction action)
         {
             if (action == TitleAction.Accept)
             {
-                applied = preview;
+                if (!save.ApplySettings(settings.Draft))
+                {
+                    ApplyPresentation(applied);
+                    settings.BeginEdit(applied, accept);
+                    body.text = save.Error;
+                    Focus(settings.SelectedTab);
+                    return;
+                }
+
+                applied = save.Current.settings;
+                RefreshTitle();
                 ReturnToTitle();
+                hint.text = "환경설정을 저장했습니다.";
                 uiSound.PlayOneShot(confirmSound, 0.33f);
                 return;
             }
 
-            if (action != TitleAction.Motion)
+            if (action == TitleAction.ColorPicker)
             {
-                return;
+                settings.BeginColorEdit();
+                heading.text = "색각 보정";
+                accept.SetLabel("확인");
+                Focus(settings.SelectedMode);
             }
-
-            preview.reduceMotion = !preview.reduceMotion;
-            motion.SetLabel(preview.reduceMotion ? "켜짐" : "꺼짐");
-            ApplyPresentation(preview);
+            else
+            {
+                settings.SelectOption(action);
+                if (settings.IsChoosingColor)
+                {
+                    UiTheme.Apply(palette, settings.Draft.colorVision);
+                }
+                else
+                {
+                    ApplyPresentation(settings.Draft);
+                }
+            }
             uiSound.PlayOneShot(selectSound, 0.23f);
         }
 
@@ -334,11 +420,8 @@ namespace AfterRiver.Presentation
                 return;
             }
 
-            bool testEffect = preview.effects != effectsVolume.Level;
-            preview.master = masterVolume.Level;
-            preview.music = musicVolume.Level;
-            preview.effects = effectsVolume.Level;
-            ApplyPresentation(preview);
+            bool testEffect = settings.ReadVolume();
+            ApplyPresentation(settings.Draft);
 
             // 드래그하는 동안에는 효과음을 겹쳐 재생하지 않는다.
             if (testEffect && Time.unscaledTimeAsDouble >= nextSoundTime)
@@ -348,8 +431,10 @@ namespace AfterRiver.Presentation
             }
         }
 
-        private void ApplyPresentation(Preferences values)
+        private void ApplyPresentation(GamePreferences values)
         {
+            UiTheme.Apply(palette, values.colorVision);
+            contrast.SetContrast(values.highContrast);
             SetGroupVolume("MasterVolume", values.master);
             SetGroupVolume("BGMVolume", values.music);
             SetGroupVolume("SFXVolume", values.effects);

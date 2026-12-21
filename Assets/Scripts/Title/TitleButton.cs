@@ -8,7 +8,9 @@ namespace AfterRiver.Presentation
     public enum TitleAction
     {
         Skip, Depart, Continue, Ledger, Settings, Storage, Quit,
-        Back, Accept, Motion = 11
+        Back, Accept, Motion = 11,
+        DisplayTab, AudioTab, InputTab, Contrast, Transitions, RightClick, Numbers, EnterKey,
+        ColorPicker, Standard, Protan, Deutan, Tritan
     }
 
     public sealed class TitleButton : Button, ICancelHandler, IPointerMoveHandler
@@ -19,6 +21,7 @@ namespace AfterRiver.Presentation
 
         public TitleAction Action => action;
         public event Action<TitleButton> Focused;
+        public event Action<TitleAction?> HintChanged;
         public event Action<TitleAction> Clicked;
         public event Action Cancelled;
 
@@ -51,9 +54,28 @@ namespace AfterRiver.Presentation
         public override void OnPointerEnter(PointerEventData data)
         {
             base.OnPointerEnter(data);
-            if (IsInteractable() && data.delta.sqrMagnitude > 0)
+            if (!IsInteractable())
+            {
+                return;
+            }
+
+            // 포인터가 같은 버튼으로 돌아올 때는 선택 이벤트가 다시 발생하지 않는다.
+            if (data.selectedObject == gameObject)
+            {
+                HintChanged?.Invoke(action);
+            }
+            else if (data.delta.sqrMagnitude > 0)
             {
                 Select();
+            }
+        }
+
+        public override void OnPointerExit(PointerEventData data)
+        {
+            base.OnPointerExit(data);
+            if (data.selectedObject == gameObject)
+            {
+                HintChanged?.Invoke(null);
             }
         }
 
@@ -71,11 +93,13 @@ namespace AfterRiver.Presentation
             base.OnSelect(data);
             ShowFocus(true);
             Focused?.Invoke(this);
+            HintChanged?.Invoke(action);
         }
 
         public override void OnDeselect(BaseEventData data)
         {
             base.OnDeselect(data);
+            HintChanged?.Invoke(null);
             ShowFocus(false);
         }
 

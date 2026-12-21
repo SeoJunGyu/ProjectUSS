@@ -2,6 +2,7 @@
 using System.Collections;
 using System.IO;
 using AfterRiver.Presentation;
+using AfterRiver.Saves;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -47,6 +48,26 @@ namespace AfterRiver.Tests
             yield return null;
         }
 
+        private void CheckHint(string expected)
+        {
+            var hint = GameObject.Find("Message").GetComponent<Text>();
+            Check(hint.text.Contains(expected), "Hint " + expected + " => " + hint.text);
+            Check(hint.preferredWidth <= hint.rectTransform.rect.width + 2, "Hint width " + hint.text);
+            foreach (char glyph in hint.text)
+            {
+                Check(char.IsWhiteSpace(glyph) || hint.font.HasCharacter(glyph), "Hint glyph " + glyph);
+            }
+        }
+
+        private IEnumerator Hover(string name)
+        {
+            var rect = GameObject.Find(name).GetComponent<RectTransform>();
+            var point = new MouseState { position = rect.TransformPoint(rect.rect.center) };
+            InputSystem.QueueStateEvent(mouse, point);
+            yield return null;
+            yield return null;
+        }
+
         private IEnumerator Click(string name)
         {
             var target = GameObject.Find(name);
@@ -71,6 +92,7 @@ namespace AfterRiver.Tests
 
         private IEnumerator Capture(string name)
         {
+            yield return new WaitForSecondsRealtime(0.2f);
             yield return new WaitForEndOfFrame();
             foreach (Text text in FindObjectsByType<Text>())
             {
@@ -116,7 +138,7 @@ namespace AfterRiver.Tests
 
         private IEnumerator Watchdog()
         {
-            yield return new WaitForSecondsRealtime(24);
+            yield return new WaitForSecondsRealtime(50);
             Debug.LogError("[Title] Timed out");
             Application.Quit(3);
         }
@@ -209,6 +231,98 @@ namespace AfterRiver.Tests
         }
 
 
+        private void CheckSavedSettings()
+        {
+            var settings = FindAnyObjectByType<TitleController>().Settings;
+            Check(settings.master == 35 && settings.music == 50 && settings.effects == 50, "Saved gains");
+            Check(settings.highContrast && !settings.transitions && settings.reduceMotion, "Display toggles");
+            Check(!settings.rightClickRecover && !settings.numberKeys && !settings.enterConfirm, "Input toggles");
+            Check(settings.lastTab == 1, "Tab");
+            Check(settings.colorVision == ColorVisionMode.Deutan && UiTheme.Mode == settings.colorVision, "Saved palette");
+            Check(!GameObject.Find("Continue").GetComponent<TitleButton>().interactable, "Settings only");
+        }
+
+        private void CheckPreview(ColorVisionMode mode)
+        {
+            Check(UiTheme.Mode == mode, "Mode " + mode);
+            Check(GameObject.Find("Mode marker " + (int)mode) != null, "Selection marker");
+            var names = new[] { "안전", "위험", "선택", "사용 불가" };
+            var symbols = new System.Collections.Generic.HashSet<Sprite>();
+            for (int i = 0; i < names.Length; i++)
+            {
+                var role = (UiRole)i;
+                var badge = GameObject.Find("Badge" + role).transform;
+                var icon = badge.Find("Symbol").GetComponent<Image>();
+                var text = badge.Find("Caption").GetComponent<Text>();
+                Check(icon.sprite != null && symbols.Add(icon.sprite), "Unique symbol " + role);
+                Check(text.text == names[i] && text.color == icon.color, "Status caption " + role);
+                Check(icon.color == UiTheme.Get(role, Color.clear), "Palette " + role);
+            }
+        }
+
+        private IEnumerator CheckColorModes()
+        {
+            yield return Click("DisplayTab");
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.DownArrow);
+            Check(Selection == "ColorPicker", "Display color picker");
+            CheckHint("색각 보정");
+            yield return Press(Key.Enter);
+            CheckPreview(ColorVisionMode.Standard);
+            yield return Capture("Standard");
+            Check(Selection == "Standard", "Current mode focus");
+            yield return Press(Key.RightArrow);
+            Check(Selection == "Protan" && UiTheme.Mode == ColorVisionMode.Standard, "Focus before submit");
+            yield return Press(Key.Enter);
+            CheckPreview(ColorVisionMode.Protan);
+            CheckHint("노란색");
+            yield return Capture("Protan");
+            yield return Click("Tritan");
+            CheckPreview(ColorVisionMode.Tritan);
+            CheckHint("분홍색");
+            yield return Capture("Tritan");
+            yield return Click("Deutan");
+            CheckPreview(ColorVisionMode.Deutan);
+            CheckHint("주황색");
+            yield return Capture("Deutan");
+            yield return Press(Key.DownArrow);
+            Check(Selection == "Accept", "Confirm preview");
+            yield return Press(Key.Enter);
+            Check(Selection == "ColorPicker" && UiTheme.Mode == ColorVisionMode.Deutan, "Return to display");
+            Check(GameObject.Find("ColorPicker").GetComponentInChildren<Text>().text.Contains("녹색약"), "Mode in row");
+            Check(!FindAnyObjectByType<TitleController>().Settings.highContrast, "No automatic apply");
+            yield return Capture("DisplayColor");
+            yield return Click("ColorPicker");
+            Check(Selection == "Deutan", "Restore selected mode");
+            yield return Click("Protan");
+            yield return Click("Back");
+            Check(Selection == "ColorPicker" && UiTheme.Mode == ColorVisionMode.Deutan, "Cancel preview only");
+        }
+
+        private IEnumerator VerifyRestart()
+        {
+            Check(Selection == "Depart", "Skip intro in reduced motion");
+            CheckSavedSettings();
+            CheckMix(0.35f, 0.5f, 0.5f);
+            yield return Click("Settings");
+            Check(Selection == "AudioTab", "Restored selection");
+            Check(GameObject.Find("Master").GetComponent<TitleVolumeSlider>().Level == 35, "Restored volume");
+            yield return Capture("Restored");
+            yield return Click("DisplayTab");
+            yield return Click("ColorPicker");
+            CheckPreview(ColorVisionMode.Deutan);
+            yield return Click("Standard");
+            CheckPreview(ColorVisionMode.Standard);
+            yield return Press(Key.Escape);
+            Check(Selection == "ColorPicker" && UiTheme.Mode == ColorVisionMode.Deutan, "Esc preview");
+            yield return Press(Key.Escape);
+            CheckSavedSettings();
+            yield return Click("Storage");
+            yield return Capture("Saved");
+            Debug.Log($"[Title] restarted failures={failures}");
+            Application.Quit(failures == 0 ? 0 : 1);
+        }
+
         private IEnumerator Start()
         {
             Application.runInBackground = true;
@@ -220,6 +334,12 @@ namespace AfterRiver.Tests
             keyboard = InputSystem.AddDevice<Keyboard>();
             mouse = InputSystem.AddDevice<Mouse>();
             yield return new WaitForSecondsRealtime(0.5f);
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-verifySettings") >= 0)
+            {
+                yield return VerifyRestart();
+                yield break;
+            }
+
             Check(Selection == "Skip", "Intro");
             yield return Capture("Arrival");
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-checkSkip") >= 0)
@@ -244,10 +364,41 @@ namespace AfterRiver.Tests
             yield return Press(Key.Escape);
             Check(Selection == "Ledger", "Focus restore");
             yield return Click("Settings");
-            Check(Selection == "Master", "Open settings");
+            Check(Selection == "DisplayTab", "Open settings");
+            Check(GameObject.Find("ColorTab") == null, "No separate color tab");
+            var top = GameObject.Find("Contrast").GetComponent<RectTransform>();
+            var next = GameObject.Find("ColorPicker").GetComponent<RectTransform>();
+            Check(top.anchoredPosition.y - next.anchoredPosition.y - top.rect.height >= 16, "Display button gap");
+            yield return Capture("Display");
+            yield return Click("ColorPicker");
+            yield return Click("Protan");
+            CheckPreview(ColorVisionMode.Protan);
+            yield return Capture("Preview");
+            var badge = GameObject.Find("BadgeSafe").GetComponent<UiStatusBadge>();
+            badge.gameObject.SetActive(false);
+            badge.SetStatus(UiRole.Danger);
+            yield return Click("Standard");
+            badge.gameObject.SetActive(true);
+            Check(badge.GetComponentInChildren<Text>().text == "위험" &&
+                badge.GetComponentInChildren<Text>().color == UiTheme.Get(UiRole.Danger, Color.clear), "Reuse badge");
+            badge.SetStatus(UiRole.Safe);
+            CheckPreview(ColorVisionMode.Standard);
+            yield return Click("Accept");
+            yield return Click("DisplayTab");
+            yield return Press(Key.DownArrow);
+            Check(Selection == "Contrast", "Display first row");
+            CheckHint("흰색");
+            yield return Press(Key.UpArrow);
+            Check(Selection == "DisplayTab", "Back to active tab");
+            yield return Click("AudioTab");
+            yield return Press(Key.DownArrow);
+            Check(Selection == "Master", "Audio keyboard");
             Check(GameObject.Find("Accept").transform.position.x < GameObject.Find("Back").transform.position.x, "Apply left");
             CheckMix(0.8f, 1, 1);
-            yield return CheckListener();
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-noaudio") < 0)
+            {
+                yield return CheckListener();
+            }
             yield return Press(Key.LeftArrow);
             CheckMix(0.75f, 1, 1);
             yield return Press(Key.DownArrow);
@@ -270,18 +421,59 @@ namespace AfterRiver.Tests
             Check(Selection == "Settings", "Cancel");
             CheckMix(0.8f, 1, 1);
             yield return Click("Settings");
-            yield return Press(Key.RightArrow);
+            yield return Hover("Contrast");
+            CheckHint("흰색");
+            yield return Click("Contrast");
+            yield return Capture("HighContrast");
+            yield return Click("Transitions");
+            CheckHint("서서히");
+            yield return Click("Motion");
+            CheckHint("입항");
+            yield return Hover("Transitions");
+            CheckHint("움직임 줄이기");
+            yield return Capture("Contrast");
+            yield return Click("InputTab");
+            yield return Press(Key.DownArrow);
+            Check(Selection == "RightClick", "Input first row");
+            CheckHint("[회수하기]");
+            yield return Press(Key.Enter);
+            CheckHint("[회수하기]");
+            yield return Capture("Recover");
+            yield return Hover("Numbers");
+            CheckHint("왼쪽부터 1, 2, 3");
+            yield return Hover("Numbers label");
+            CheckHint("인양 전용");
+            yield return Hover("Numbers");
+            CheckHint("클릭");
+            yield return Capture("Numbers");
+            yield return Click("Numbers");
+            CheckHint("클릭");
+            yield return Hover("EnterKey");
+            CheckHint("[내려가기]");
+            yield return Click("EnterKey");
+            CheckHint("[구조하기]");
+            yield return Capture("Controls");
+            yield return CheckColorModes();
+            yield return Click("AudioTab");
+            GameObject.Find("Master").GetComponent<TitleVolumeSlider>().value = 7;
             yield return Click("Music");
             yield return Click("Effects");
-            yield return Click("Motion");
             yield return Click("Accept");
-            CheckMix(0.85f, 0.5f, 0.5f);
+            CheckMix(0.35f, 0.5f, 0.5f);
+            CheckSavedSettings();
             yield return Click("Settings");
-            Check(GameObject.Find("Master").GetComponent<TitleVolumeSlider>().Level == 85, "Apply");
-            Check(GameObject.Find("Music").GetComponent<TitleVolumeSlider>().Level == 50, "Music");
-            Check(GameObject.Find("Effects").GetComponent<TitleVolumeSlider>().Level == 50, "Effects");
-            yield return Click("Motion");
+            Check(Selection == "AudioTab", "Remember tab");
+            GameObject.Find("Master").GetComponent<TitleVolumeSlider>().value = 16;
+            yield return Click("DisplayTab");
+            yield return Click("Contrast");
+            yield return Click("ColorPicker");
+            CheckPreview(ColorVisionMode.Deutan);
+            yield return Click("Standard");
+            CheckPreview(ColorVisionMode.Standard);
             yield return Click("Accept");
+            yield return Click("Back");
+            CheckMix(0.35f, 0.5f, 0.5f);
+            CheckSavedSettings();
             yield return Click("Depart");
             yield return Capture("Depart");
             yield return Click("Back");

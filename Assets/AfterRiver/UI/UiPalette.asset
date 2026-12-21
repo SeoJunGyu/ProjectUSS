@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7f09457b1c447c43b125353fb0baee3, type: 3}
+  m_Name: UiPalette
+  m_EditorClassIdentifier: Assembly-CSharp::AfterRiver.Presentation.UiPalette
+  standard:
+    safe:
+      serializedVersion: 2
+      rgba: 4290832996
+    danger:
+      serializedVersion: 2
+      rgba: 4286614783
+    selected:
+      serializedVersion: 2
+      rgba: 4286038774
+    disabled:
+      serializedVersion: 2
+      rgba: 4292000687
+    accent:
+      serializedVersion: 2
+      rgba: 4291881056
+  protan:
+    safe:
+      serializedVersion: 2
+      rgba: 4294949234
+    danger:
+      serializedVersion: 2
+      rgba: 4283618559
+    selected:
+      serializedVersion: 2
+      rgba: 4291884543
+    disabled:
+      serializedVersion: 2
+      rgba: 4292000687
+    accent:
+      serializedVersion: 2
+      rgba: 4294952562
+  deutan:
+    safe:
+      serializedVersion: 2
+      rgba: 4294954082
+    danger:
+      serializedVersion: 2
+      rgba: 4283673855
+    selected:
+      serializedVersion: 2
+      rgba: 4292802303
+    disabled:
+      serializedVersion: 2
+      rgba: 4292132021
+    accent:
+      serializedVersion: 2
+      rgba: 4294954082
+  tritan:
+    safe:
+      serializedVersion: 2
+      rgba: 4291223881
+    danger:
+      serializedVersion: 2
+      rgba: 4289565695
+    selected:
+      serializedVersion: 2
+      rgba: 4291817983
+    disabled:
+      serializedVersion: 2
+      rgba: 4291935412
+    accent:
+      serializedVersion: 2
+      rgba: 4291421540

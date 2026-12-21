@@ -35,9 +35,13 @@ namespace AfterRiver.Presentation
         [SerializeField] private AudioSource music;
         [SerializeField] private AudioSource ambience;
         [SerializeField] private AudioClip riverScore;
-        private AudioSource riverMusic;
-        private float mix;
-        private float targetMix;
+        public enum Score { Harbor, Judgment, River, Market }
+        private AudioSource[] tracks;
+        private readonly float[] gains = { .39f, .29f, .36f, .31f };
+        private readonly float[] from = new float[4];
+        private int selected;
+        private const float FadeSeconds = 1.8f;
+        private float fadeTime;
         [SerializeField] private AudioSource crossing;
 
         private const float PixelsPerUnit = 25f;
@@ -62,7 +66,7 @@ namespace AfterRiver.Presentation
 
         public void SetPresentation(bool muteBackground, bool muteEffects, bool reduce)
         {
-            music.mute = riverMusic.mute = muteBackground;
+            foreach (var source in tracks) source.mute = muteBackground;
             crossing.mute = ambience.mute = muteEffects;
             reduceMotion = reduce;
             if (reduce && isActiveAndEnabled && sequence != null)
@@ -79,31 +83,48 @@ namespace AfterRiver.Presentation
             sequence = JsonUtility.FromJson<Sequence>(timeline.text);
             logoIndex = Array.FindIndex(sequence.sprites, part => part.key == "logo");
             CreateLayers();
-            riverMusic = gameObject.AddComponent<AudioSource>();
-            riverMusic.clip = riverScore;
-            riverMusic.loop = true;
-            riverMusic.playOnAwake = false;
-            riverMusic.outputAudioMixerGroup = music.outputAudioMixerGroup;
-            SetMix(0);
+            tracks = new[] { music, CreateTrack(Resources.Load<AudioClip>("FirstShift/Judgment")),
+                CreateTrack(riverScore), CreateTrack(Resources.Load<AudioClip>("FirstShift/MarketSong")) };
+            MixScores(1);
         }
 
-        public void SetRiverMusic(bool playing, bool instant)
+        private AudioSource CreateTrack(AudioClip clip)
         {
-            targetMix = playing ? 1 : 0;
-            if (playing && !riverMusic.isPlaying) riverMusic.Play();
-            if (!playing && !music.isPlaying) music.Play();
-            if (instant) SetMix(targetMix);
+            var source = gameObject.AddComponent<AudioSource>();
+            source.clip = clip;
+            source.loop = true;
+            source.playOnAwake = false;
+            source.outputAudioMixerGroup = music.outputAudioMixerGroup;
+            return source;
         }
 
-        // 믹서의 사용자 설정은 유지하고, 장면에 따른 두 곡의 비율만 바꾼다.
-        private void SetMix(float amount)
+        public void PlayScore(Score score)
         {
-            mix = amount;
-            music.volume = .39f * Mathf.Sqrt(1 - mix);
-            riverMusic.volume = .31f * Mathf.Sqrt(mix);
-            ambience.volume = Mathf.Lerp(.28f, .1f, mix);
-            if (mix == 1 && music.isPlaying) music.Stop();
-            if (mix == 0 && riverMusic.isPlaying) riverMusic.Stop();
+            if (selected == (int)score) return;
+            // 건너뛰어도 전환 중인 곡의 현재 음량에서 이어 간다.
+            for (int i = 0; i < tracks.Length; i++) from[i] = tracks[i].volume;
+            selected = (int)score;
+            MixScores(0);
+            if (!tracks[selected].isPlaying) tracks[selected].Play();
+        }
+
+        private void MixScores(float t)
+        {
+            fadeTime = t;
+            // 앞 곡의 여운이 가라앉을 때 다음 곡을 올린다. 화면 연출 설정과 무관하다.
+            float outGain = Mathf.Cos(Mathf.SmoothStep(0, 1, t / .88f) * Mathf.PI * .5f);
+            float inGain = Mathf.Sin(Mathf.SmoothStep(0, 1, (t - .12f) / .88f) * Mathf.PI * .5f);
+            for (int i = 0; i < tracks.Length; i++)
+            {
+                if (i == selected)
+                    tracks[i].volume = Mathf.Lerp(from[i], gains[i], inGain);
+                else
+                {
+                    tracks[i].volume = from[i] * Mathf.Max(0, outGain);
+                    if (t >= .88f && tracks[i].isPlaying) tracks[i].Stop();
+                }
+            }
+            ambience.volume = Mathf.Lerp(.1f, .28f, music.volume / gains[0]);
         }
 
         private void CreateLayers()
@@ -131,6 +152,8 @@ namespace AfterRiver.Presentation
         {
             startTime = AudioSettings.dspTime + 0.1;
             visualStart = Time.unscaledTimeAsDouble + 0.1;
+            Array.Clear(from, 0, from.Length);
+            MixScores(0);
             music.PlayScheduled(startTime);
             ambience.PlayScheduled(startTime);
             if (hasArrived || reduceMotion)
@@ -145,8 +168,7 @@ namespace AfterRiver.Presentation
 
         private void Update()
         {
-            if (mix != targetMix)
-                SetMix(Mathf.MoveTowards(mix, targetMix, Time.unscaledDeltaTime / 1.35f));
+            if (fadeTime < 1) MixScores(Mathf.Min(1, fadeTime + Time.unscaledDeltaTime / FadeSeconds));
             if (reduceMotion)
             {
                 return;
@@ -263,8 +285,9 @@ namespace AfterRiver.Presentation
 
         private void OnDisable()
         {
-            music.Stop();
-            riverMusic.Stop();
+            foreach (var track in tracks) track.Stop();
+            selected = 0;
+            MixScores(1);
             ambience.Stop();
             crossing.Stop();
             currentFrame = -1;

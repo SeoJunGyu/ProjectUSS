@@ -152,7 +152,7 @@
       "name": "달빗",
       "cost": 10,
       "percent": 12,
-      "condition": "초승달 둘 이상",
+      "condition": "한 병에 초승달을 2명 이상 담으면",
       "col": 0,
       "row": 1
     },
@@ -161,7 +161,7 @@
       "name": "연지갑",
       "cost": 10,
       "percent": 12,
-      "condition": "마름모 둘 이상",
+      "condition": "한 병에 마름모를 2명 이상 담으면",
       "col": 1,
       "row": 1
     },
@@ -170,7 +170,7 @@
       "name": "별비녀",
       "cost": 10,
       "percent": 12,
-      "condition": "별 둘 이상",
+      "condition": "한 병에 별을 2명 이상 담으면",
       "col": 2,
       "row": 1
     },
@@ -179,7 +179,7 @@
       "name": "옥가락지",
       "cost": 11,
       "percent": 10,
-      "condition": "첫 무늬와 끝 무늬가 같음",
+      "condition": "2명 이상 담고 첫 영혼과\n마지막 영혼의 무늬가 같으면",
       "col": 3,
       "row": 1
     },
@@ -188,7 +188,7 @@
       "name": "오색실",
       "cost": 14,
       "percent": 14,
-      "condition": "세 무늬를 모두 모음",
+      "condition": "한 병에 초승달·마름모·별을\n하나씩 모두 담으면",
       "col": 4,
       "row": 1
     },
@@ -197,7 +197,7 @@
       "name": "먹빛 벼루",
       "cost": 14,
       "percent": 16,
-      "condition": "같은 무늬 셋 연속",
+      "condition": "같은 무늬를 3명 연속으로 담으면",
       "col": 5,
       "row": 1
     },
@@ -206,7 +206,7 @@
       "name": "솔잎",
       "cost": 9,
       "percent": 8,
-      "condition": "한도를 가득 채움",
+      "condition": "한 병을 4명으로 가득 채우면",
       "col": 6,
       "row": 1
     },
@@ -215,7 +215,7 @@
       "name": "은방울",
       "cost": 12,
       "percent": 14,
-      "condition": "서로 다른 영혼 네 종류 이상",
+      "condition": "이름이 모두 다른 4명을 담으면",
       "col": 7,
       "row": 1
     },
@@ -224,7 +224,7 @@
       "name": "백자 잔",
       "cost": 8,
       "percent": 18,
-      "condition": "딱 세 명만 직접 담음",
+      "condition": "한 병에 딱 3명만 담으면",
       "col": 8,
       "row": 1
     },
@@ -233,7 +233,7 @@
       "name": "나비 노리개",
       "cost": 10,
       "percent": 12,
-      "condition": "같은 무늬 없이 번갈아 셋 이상",
+      "condition": "3명 이상 담으면서 매번\n바로 앞과 다른 무늬를 고르면",
       "col": 9,
       "row": 1
     },
@@ -242,7 +242,7 @@
       "name": "붉은 댕기",
       "cost": 12,
       "percent": 13,
-      "condition": "첫 두 무늬가 같음",
+      "condition": "처음 담은 두 영혼의 무늬가 같으면",
       "col": 10,
       "row": 1
     },
@@ -251,7 +251,7 @@
       "name": "쌍옥패",
       "cost": 14,
       "percent": 16,
-      "condition": "같은 종류의 넋이 둘 이상",
+      "condition": "한 병에 이름이 같은 영혼을\n2명 이상 담으면",
       "col": 11,
       "row": 1
     },
@@ -260,7 +260,7 @@
       "name": "닭깃",
       "cost": 8,
       "percent": 25,
-      "condition": "오늘 첫 인양",
+      "condition": "매일 첫 번째로 인양할 때",
       "col": 0,
       "row": 2
     },
@@ -269,7 +269,7 @@
       "name": "저녁 등잔",
       "cost": 8,
       "percent": 25,
-      "condition": "오늘 다섯 번째 인양",
+      "condition": "매일 5번째로 인양할 때",
       "col": 1,
       "row": 2
     },
@@ -278,7 +278,7 @@
       "name": "해시계",
       "cost": 10,
       "percent": 16,
-      "condition": "오늘 둘째 또는 넷째 인양",
+      "condition": "하루 5번 중 2번째와 4번째\n인양에 각각 적용",
       "col": 2,
       "row": 2
     },
@@ -287,7 +287,7 @@
       "name": "작은 주판",
       "cost": 12,
       "percent": 14,
-      "condition": "이번 인양 전 할당액 절반 미만",
+      "condition": "인양 전까지 번 품삯이\n오늘 할당의 절반보다 적으면",
       "col": 3,
       "row": 2
     },
@@ -296,7 +296,7 @@
       "name": "봉인 도장",
       "cost": 10,
       "percent": 20,
-      "condition": "이번 인양 전 이미 할당 달성",
+      "condition": "이미 오늘 할당을 채운 뒤\n추가로 인양할 때마다",
       "col": 4,
       "row": 2
     },
@@ -305,7 +305,7 @@
       "name": "놋쇠 열쇠",
       "cost": 9,
       "percent": 17,
-      "condition": "남은 할당액이 1~20닢",
+      "condition": "인양 직전에 오늘 할당까지\n1~20닢 남았으면",
       "col": 5,
       "row": 2
     },
@@ -314,7 +314,7 @@
       "name": "풀피리",
       "cost": 10,
       "percent": 12,
-      "condition": "기본 2닢인 넋이 둘 이상",
+      "condition": "기본값이 2닢인 영혼을\n한 병에 2명 이상 담으면",
       "col": 6,
       "row": 2
     },
@@ -323,7 +323,7 @@
       "name": "청동 거울",
       "cost": 12,
       "percent": 14,
-      "condition": "기본 4닢인 넋이 둘 이상",
+      "condition": "기본값이 4닢인 영혼을\n한 병에 2명 이상 담으면",
       "col": 7,
       "row": 2
     },
@@ -332,7 +332,7 @@
       "name": "금관",
       "cost": 12,
       "percent": 10,
-      "condition": "기본 6닢 이상인 넋을 직접 담음",
+      "condition": "기본값이 6닢 이상인 영혼을\n한 명이라도 직접 담으면",
       "col": 8,
       "row": 2
     },
@@ -341,7 +341,7 @@
       "name": "빈 부적",
       "cost": 9,
       "percent": 10,
-      "condition": "추가 회수 없이 넷 이상 인계",
+      "condition": "장비로 더 데려온 영혼 없이\n직접 4명을 담으면",
       "col": 9,
       "row": 2
     },
@@ -350,7 +350,7 @@
       "name": "그물추",
       "cost": 16,
       "percent": 12,
-      "condition": "주변에서 두 명 이상 추가 회수",
+      "condition": "장비로 영혼을 2명 이상\n추가로 데려오면",
       "col": 10,
       "row": 2
     },
@@ -359,7 +359,7 @@
       "name": "용의 비늘",
       "cost": 18,
       "percent": 15,
-      "condition": "한 번에 열 명 이상 인계",
+      "condition": "장비로 데려온 영혼까지 합쳐\n한 번에 10명 이상 인양하면",
       "col": 11,
       "row": 2
     }

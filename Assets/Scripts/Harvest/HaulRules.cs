@@ -17,7 +17,7 @@ namespace AfterRiver.Harvest
         public class Charm
         {
             public string id, name, condition;
-            public int percent, row, col;
+            public int cost, percent, row, col;
         }
 
         [Serializable]
@@ -39,7 +39,10 @@ namespace AfterRiver.Harvest
             if (spirits.Length != 12 || charms.Length != 24 || quotas.Length != 7 || gear.Length != 5 ||
                 columns != 12 || cellPixels != 24 || rowOrigin != "top")
                 throw new FormatException("인양 데이터 개수 오류");
-            if (quotas[0] != ShiftProgress.FirstQuota) throw new FormatException("첫날 할당 불일치");
+            for (int i = 0; i < quotas.Length; i++)
+                if (quotas[i] != ShiftProgress.QuotaForDay(i + 1)) throw new FormatException("할당 불일치");
+            foreach (var item in charms)
+                if (item.cost <= 0 || item.percent <= 0) throw new FormatException("물품 수치 오류");
             for (int i = 0; i < gear.Length; i++)
             {
                 if (gear[i].id != "g" + (i + 1).ToString("00") || gear[i].cost.Length != 2)
@@ -89,7 +92,7 @@ namespace AfterRiver.Harvest
         }
 
         // 장식용 난수의 영향을 받지 않도록 판의 다음 난수만 저장한다.
-        private static int Next(ShiftProgress state)
+        internal static int Next(ShiftProgress state)
         {
             state.randomState = (int)(state.randomState * 48271L % 2147483647L);
             return state.randomState;
@@ -204,19 +207,25 @@ namespace AfterRiver.Harvest
             return hits > 0;
         }
 
-        public Haul Preview(ShiftProgress state, int[] charms)
+        public Haul Preview(ShiftProgress state, int[] charms, int extraDelivered = 0)
         {
             Haul result = default;
             if (Count == 0) return result;
             int moon = 0, jewel = 0, star = 0, kinds = 0, last = -1, streak = 0;
-            bool triple = false, rare = false;
+            bool triple = false, rare = false, alternating = true;
+            int two = 0, four = 0;
+            int first = state.souls[hand[0]] % 3;
             for (int i = 0; i < Count; i++)
             {
                 int soul = state.souls[hand[i]];
                 int sign = soul % 3;
                 result.principal += data.spirits[soul].@base;
                 kinds |= 1 << soul;
-                rare |= data.spirits[soul].@base >= 6;
+                int value = data.spirits[soul].@base;
+                rare |= value >= 6;
+                if (value == 2) two++;
+                if (value == 4) four++;
+                if (last == sign) alternating = false;
                 if (sign == 0) moon++;
                 else if (sign == 1) jewel++;
                 else star++;
@@ -243,20 +252,36 @@ namespace AfterRiver.Harvest
                 result.allowance += bonuses[i];
             }
 
-            // 검수용 여섯 가지. 실제 구매와 나머지 물품 조건은 Phase 6에서 연결한다.
             int distinct = 0;
             for (; kinds != 0; kinds &= kinds - 1) distinct++;
+            int total = Count + extraDelivered;
+            int seen = 0;
             for (int i = 0; i < charms.Length; i++)
             {
                 int id = charms[i];
+                if (id < 1 || id > data.charms.Length || (seen & (1 << id)) != 0) continue;
+                seen |= 1 << id;
                 bool active = id switch
                 {
                     1 => moon >= 2,
-                    11 => Count >= 2 && state.souls[hand[0]] % 3 == state.souls[hand[1]] % 3,
+                    2 => jewel >= 2,
+                    3 => star >= 2,
+                    4 => Count > 1 && first == last,
+                    5 => moon * jewel * star > 0,
                     6 => triple,
                     7 => Count == HandLimit,
                     8 => distinct >= 4,
+                    9 => Count == 3,
+                    10 => Count >= 3 && alternating,
+                    11 => Count > 1 && first == state.souls[hand[1]] % 3,
+                    12 => distinct < Count,
+                    >= 13 and <= 18 => CheckDay(id, state),
+                    19 => two >= 2,
+                    20 => four >= 2,
                     21 => rare,
+                    22 => total == Count && total >= 4,
+                    23 => extraDelivered >= 2,
+                    24 => total >= 10,
                     _ => false
                 };
                 if (!active) continue;
@@ -265,6 +290,20 @@ namespace AfterRiver.Harvest
             }
             return result;
         }
+
+        // 수당과 이번 인양을 더하기 전 상태로 검사한다.
+        public static bool IsSundialTurn(int completed) => completed == 1 || completed == 3;
+
+        private static bool CheckDay(int id, ShiftProgress before) => id switch
+        {
+            13 => before.actionId == 0,
+            14 => before.actionId == 4,
+            15 => IsSundialTurn(before.actionId),
+            16 => before.earnings * 2 < before.Quota,
+            17 => before.Shortfall == 0,
+            18 => before.Shortfall > 0 && before.Shortfall <= 20,
+            _ => false
+        };
 
         // 드래그 한 번을 하나의 명령으로 처리한다. 저장이 실패하면 이전 판을 유지한다.
         public bool TryCommit(ShiftProgress before, Haul haul, SaveService save)
@@ -293,7 +332,7 @@ namespace AfterRiver.Harvest
             next.delivered += Count;
             next.actionId++;
             // 마지막 인양까지 합산한 결과를 보고 대기 상태와 한 번에 저장한다.
-            if (next.day == 1 && next.Remaining == 0)
+            if (next.Remaining == 0)
                 next.report = next.Shortfall == 0 ? ReportStage.Review : ReportStage.Executed;
             for (int i = 0; i < Count; i++) next.souls[hand[i]] = Draw(next);
             return next;

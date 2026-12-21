@@ -9,7 +9,7 @@ namespace AfterRiver.Presentation
 {
     public sealed partial class ShiftController : MonoBehaviour
     {
-        private enum Step { Crossing, Order, Landing, Ready, Drawing, Paying, Popup, Paused, Report, Returning }
+        private enum Step { Crossing, Order, Landing, Ready, Drawing, Paying, Popup, Paused, Report, Market, Sailing, Returning }
         private Step step;
         private Action returnToTitle, hideTitle;
         private GamePreferences Pref => service.Current.settings;
@@ -25,6 +25,7 @@ namespace AfterRiver.Presentation
         private bool preview, hasOrder;
         private bool IsFirstHaul => !preview && !service.Current.firstHaulComplete && state.actionId == 0;
         private string lastResult, lastFormula;
+        private int lastLit;
         private float timer;
         private Vector2 previous;
         private CanvasGroup layer;
@@ -33,6 +34,7 @@ namespace AfterRiver.Presentation
 #if UNITY_EDITOR || DEBUG || UNITY_INCLUDE_INSTRUMENTATION
         private GameObject testOptions;
         private string savedResult, savedFormula;
+        private int savedLit;
 #endif
         public ShiftProgress NewBoard() => rules.StartDay(Environment.TickCount & int.MaxValue);
 
@@ -51,6 +53,7 @@ namespace AfterRiver.Presentation
             view.font = gameFont;
             view.data = JsonUtility.FromJson<FerryTable>(Resources.Load<TextAsset>("FirstShift/Ferry").text);
             view.rules = new HaulRules(view.data);
+            view.marketRules = new MarketRules(view.data, view.rules);
             view.LoadSound(sound);
             return view;
         }
@@ -65,9 +68,11 @@ namespace AfterRiver.Presentation
             state = rules.RestoreBoard(save.Current.shifts[0]);
             day = state.day;
             preview = false;
-            charms = Array.Empty<int>();
+            charms = state.equipped;
+            ResetStall();
             lastResult = "";
-            hasOrder = IsFirstHaul && state.report == ReportStage.River;
+            hasOrder = state.orderPending;
+            if (state.report == ReportStage.Market) marketRules.RestoreStock(state);
             pausePanel.SetActive(false);
             ledger.gameObject.SetActive(false);
             reportRevision = save.Current.sequence;
@@ -77,9 +82,12 @@ namespace AfterRiver.Presentation
             layer.interactable = false;
             gameObject.SetActive(true);
             SetSound();
+            harbor.PlayScore(hasOrder ? HarborOpening.Score.Judgment : state.report == ReportStage.Market || state.merchantPending ?
+                HarborOpening.Score.Market : HarborOpening.Score.River);
             if (Fade) Play(arrival, .4f);
             rules.Clear();
             ShowBoard();
+            if (state.briefingPending) ShowBriefing();
             PrepareStory();
             UpdateCrossing(0);
         }
@@ -89,6 +97,11 @@ namespace AfterRiver.Presentation
             if (step != Step.Order || Time.frameCount == inputFrame) return;
             if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame) Play(seal, .25f);
             writing.Stop();
+            var next = state.Copy();
+            if (isMerchant) next.merchantPending = false;
+            else next.orderPending = false;
+            if (!SaveProgress(next)) return;
+            if (!isMerchant) harbor.PlayScore(HarborOpening.Score.River);
             step = Step.Landing;
             skipStory.SetActive(false);
             timer = 0;
@@ -98,7 +111,7 @@ namespace AfterRiver.Presentation
 
         private void Exit()
         {
-            if (step != Step.Ready && step != Step.Order && step != Step.Paused && step != Step.Report) return;
+            if (step != Step.Ready && step != Step.Order && step != Step.Paused && step != Step.Report && step != Step.Market) return;
             writing.Stop();
             step = Step.Returning;
             layer.interactable = false;
@@ -140,6 +153,21 @@ namespace AfterRiver.Presentation
             }
 
             if (inputFrame == Time.frameCount) return;
+            if (catalogue.activeSelf)
+            {
+                if (back || help) CloseCatalogue();
+                return;
+            }
+            if (step == Step.Market || step == Step.Sailing)
+            {
+                UpdateMarket(dt, back);
+                return;
+            }
+            if (briefing.activeSelf)
+            {
+                if (back || (enter && Pref.enterConfirm)) CloseBriefing();
+                return;
+            }
             if (step == Step.Order)
             {
                 if (back) { Exit(); return; }
@@ -292,6 +320,7 @@ namespace AfterRiver.Presentation
             {
                 knots[i].enabled = (result.lit & 1 << i) != 0;
                 slots[i].color = knots[i].enabled ? Gold : quiet;
+                slotValue[i].text = knots[i].enabled ? "품삯 +" + data.charms[charms[i] - 1].percent + "%" : "조건 미달";
             }
         }
 
@@ -344,6 +373,7 @@ namespace AfterRiver.Presentation
             firstFocus.gameObject.SetActive(false);
             example.gameObject.SetActive(false);
             lastFormula = Formula(result.percent);
+            lastLit = result.lit;
             StartPayment();
         }
 
@@ -370,7 +400,7 @@ namespace AfterRiver.Presentation
             hover = -1;
             vessel.SetActive(false);
             foreach (var segment in trail) segment.enabled = false;
-            rank.text = preview ? "검수   ·   " + (day == 1 ? "수습" : day == 3 ? "정식" : "선임") + " " + charms.Length + "개" : "수습 차사    /    첫날";
+            rank.text = preview ? "검수   ·   " + (day == 1 ? "수습" : day == 3 ? "정식" : "선임") + " " + charms.Length + "개" : $"{state.Rank} 차사   /   {day}일차";
             int goal = data.quotas[day - 1];
             money.text = "오늘 품삯   " + state.earnings + " / " + goal + "닢";
             fill.sizeDelta = new Vector2(262 * Mathf.Clamp01((float)state.earnings / goal), 5);
@@ -382,9 +412,7 @@ namespace AfterRiver.Presentation
                 face[i].rectTransform.anchoredPosition = At(HaulRules.X(i), HaulRules.Y(i));
                 face[i].rectTransform.localScale = Vector3.one;
                 symbols[i].texture = marks[id % 3];
-                symbols[i].enabled = preview;
-                markBacks[i].enabled = preview;
-                var tint = id % 3 == 0 ? Mint : id % 3 == 1 ? UiTheme.Get(UiRole.Danger, paper) : Gold;
+                var tint = MarkTint(id);
                 symbols[i].color = Pref.highContrast ? Color.white : tint;
                 shine[i].color = tint;
                 ring[i].enabled = false;
@@ -397,7 +425,8 @@ namespace AfterRiver.Presentation
                 bool free = i < ShiftProgress.SlotsForDay(day);
                 bool equipped = i < charms.Length;
                 slots[i].color = free ? new Color32(97, 125, 133, 255) : new Color32(61, 66, 74, 255);
-                knots[i].enabled = false;
+                knots[i].enabled = equipped && lastResult.Length > 0 && (lastLit & (1 << i)) != 0;
+                if (knots[i].enabled) slots[i].color = Gold;
                 charmImages[i].enabled = equipped;
                 slotName[i].color = free ? paper : quiet;
                 slotValue[i].color = free ? Mint : Gold;
@@ -406,7 +435,7 @@ namespace AfterRiver.Presentation
                     var c = data.charms[charms[i] - 1];
                     charmImages[i].uvRect = Cell(c.col, c.row);
                     slotName[i].text = c.name;
-                    slotValue[i].text = "+" + c.percent + "%";
+                    slotValue[i].text = "품삯 +" + c.percent + "%";
                 }
                 else
                 {
@@ -433,6 +462,11 @@ namespace AfterRiver.Presentation
             {
                 guide.text = state.Remaining == 0 ? "인양을 마쳤습니다. 위쪽의 업무 보고를 눌러 납부하세요." :
                     $"할당 달성   ·   남은 {state.Remaining}회로 번 품삯은 모두 내 몫입니다. 지금 업무 보고를 해도 됩니다.";
+                return;
+            }
+            if (!preview && state.actionId == 0 && day > 1)
+            {
+                guide.text = "무늬는 섞어도 됩니다. 도감에서 오늘의 변화를, 장착 칸에서 물품 조건을 확인하세요.";
                 return;
             }
             guide.text = state.actionId == 5 ? "인양을 마쳤습니다" :
@@ -465,11 +499,13 @@ namespace AfterRiver.Presentation
             inputFrame = Time.frameCount;
             popup.SetActive(true);
             icons.SetActive(mode == 1);
-            popupTitle.text = mode == 1 ? (preview ? "강가의 넋  ·  연쇄 비교" : "첫날의 넋   ·   둘 다 초승달") : mode == 2 ? "강림의 업무 지침" : "연쇄 비교   ·   저장과 분리된 검수";
+            reviewBriefing.SetActive(mode == 1 && !preview && day == 2);
+            openItems.gameObject.SetActive(mode == 1);
+            popupTitle.text = mode == 1 ? (preview ? "강가의 넋  ·  연쇄 비교" : day == 1 ? "첫날의 넋   ·   둘 다 초승달" : $"{day}일차의 넋   ·   무늬별 영혼") : mode == 2 ? "강림의 업무 지침" : "연쇄 비교   ·   저장과 분리된 검수";
             popupBody.text = mode == 3 ? "같은 첫 줄을 쓸어 담으며 품삯과 소리를 비교하세요.\n본편의 영혼, 인양 횟수, 명전은 변하지 않습니다.\n[본편 복귀]를 누르면 원래 강가로 돌아갑니다." :
-                mode == 2 ? "마우스 왼쪽 버튼으로 영혼을 쓸고 놓으세요. 한 병에 최대 네 명까지 담습니다.\n다른 무늬도 함께 담을 수 있습니다. 첫날은 초승달만 나오며 둘째 날 마름모가 열립니다.\n" +
+                mode == 2 ? "마우스 왼쪽 버튼으로 영혼을 쓸고 놓으세요. 한 병에 최대 네 명까지 담습니다.\n빛의 색은 무늬를 구별하는 표시입니다. 다른 무늬도 함께 담을 수 있습니다.\n" +
                 (IsFirstHaul ? "첫 인양은 왼쪽 위 네 명을 오른쪽으로 이으세요. 틀려도 기회는 줄지 않습니다." :
-                    "달토끼를 먼저 담으면 1닢이 추가됩니다. 하루 다섯 번, 손을 놓으면 저장됩니다.") + "\n\n업무 보고 시 오늘 품삯에서 36닢을 냅니다. 미달 보고는 참수로 이어집니다.\nEsc로 드래그 취소 또는 일시정지   ·   F1 도움말\n" +
+                    "달토끼를 먼저 담으면 1닢이 추가됩니다. 하루 다섯 번, 손을 놓으면 저장됩니다.") + "\n\n업무 보고 시 오늘 품삯에서 " + state.Quota + "닢을 냅니다. 미달 보고는 참수로 이어집니다.\nEsc로 드래그 취소 또는 일시정지   ·   F1 도움말\n" +
                 (Pref.numberKeys ? "1~3 무늬별 도감   ·   " : "") + (Pref.rightClickRecover ? "우클릭 취소   ·   " : "") + "Space 연출 넘기기" : "";
             for (int i = 0; i < 12; i++)
             {
@@ -506,14 +542,16 @@ namespace AfterRiver.Presentation
             {
                 savedResult = lastResult;
                 savedFormula = lastFormula;
+                savedLit = lastLit;
             }
             int[] reference = { 1, 11, 6, 7, 8, 21 };
             preview = n >= 0;
-            day = n >= 6 ? 5 : n == 5 ? 3 : 1;
-            charms = preview ? new ArraySegment<int>(reference, 0, n).ToArray() : Array.Empty<int>();
+            day = preview ? (n >= 6 ? 5 : n == 5 ? 3 : 1) : service.Current.shifts[0].day;
+            charms = preview ? new ArraySegment<int>(reference, 0, n).ToArray() : service.Current.shifts[0].equipped;
             state = preview ? rules.StartComparison() : rules.RestoreBoard(service.Current.shifts[0]);
             lastResult = preview ? "" : savedResult;
             lastFormula = preview ? "" : savedFormula;
+            lastLit = preview ? 0 : savedLit;
             ClosePopup();
             ShowBoard();
         }

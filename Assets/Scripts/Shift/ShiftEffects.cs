@@ -83,12 +83,14 @@ namespace AfterRiver.Presentation
             for (int i = 0; i < charms.Length; i++)
             {
                 slots[i].color = quiet;
+                slotValue[i].text = (result.lit & 1 << i) == 0 ? "조건 미달" : "품삯 +" + data.charms[charms[i] - 1].percent + "%";
                 knots[i].enabled = false;
                 beats[i] = -1;
                 if ((result.lit & 1 << i) == 0) continue;
                 beats[i] = cursor;
                 var c = data.charms[charms[i] - 1];
-                if (noteIndex > 0) summary.Append("  ");
+                if (noteIndex == 0) summary.Append("품삯  ");
+                else summary.Append("  ");
                 summary.Append(c.name).Append('+').Append(c.percent).Append('%');
                 if (!voices[noteIndex].mute) voices[noteIndex].PlayScheduled(started + cursor);
                 cursor += intervals[noteIndex];
@@ -119,7 +121,7 @@ namespace AfterRiver.Presentation
                 displayedPercent += c.percent;
                 slots[i].color = Gold;
                 knots[i].enabled = true;
-                guide.text = c.name + "   ·   " + c.condition + "    +" + c.percent + "%";
+                guide.text = c.name + "   ·   " + Condition(charms[i]) + "    품삯 +" + c.percent + "%";
                 details.text = "누적 배율   +" + displayedPercent + "%";
                 subtotal.text = Formula(displayedPercent);
             }
@@ -190,6 +192,8 @@ namespace AfterRiver.Presentation
         private void OnDestroy()
         {
             foreach (var mark in marks) if (mark != null) Destroy(mark);
+            if (merchant != null) Destroy(merchant);
+            if (dustCloud != null) Destroy(dustCloud);
             if (circle != null) Destroy(circle);
             if (halo != null) Destroy(halo);
             if (bottle != null) Destroy(bottle);

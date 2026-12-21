@@ -32,16 +32,29 @@ namespace AfterRiver.Tests
             yield return CheckPeak(samples, "Silent", false);
             musicSlider.value = 20;
             yield return CheckPeak(samples, "Title song", true);
+            CheckScore("HarborSong");
             yield return Click("Accept");
             yield return Click("Depart");
             yield return new WaitForSecondsRealtime(3.2f);
+            CheckScore("Judgment");
+            yield return CheckPeak(samples, "Judgment only", true);
             yield return Click("SkipStory");
-            yield return new WaitForSecondsRealtime(1.13f);
+            yield return new WaitForSecondsRealtime(.73f);
+            int mixing = 0;
+            foreach (var track in FindAnyObjectByType<HarborOpening>().GetComponents<AudioSource>())
+            {
+                if (track.outputAudioMixerGroup.name != "BGM" || !track.isPlaying) continue;
+                if (track.volume > 0 && track.volume < (track.clip.name == "Judgment" ? .29f : .36f)) mixing++;
+            }
+            Check(mixing == 2, "Both tracks fading");
+            yield return new WaitForSecondsRealtime(1.28f);
+            CheckScore("CrossingSong");
             yield return CheckPeak(samples, "River song", true);
             var opening = FindAnyObjectByType<HarborOpening>();
             foreach (var source in opening.GetComponents<AudioSource>())
             {
-                bool music = source.clip.name == "CrossingSong" || source.clip.name == "HarborSong";
+                bool music = source.clip.name == "CrossingSong" || source.clip.name == "HarborSong" ||
+                    source.clip.name == "Judgment" || source.clip.name == "MarketSong";
                 Check(source.outputAudioMixerGroup.name == (music ? "BGM" : "SFX"), "Group " + source.clip.name);
                 Check(source.mute != music, "Mute " + source.clip.name);
                 if (music) Check(source.isPlaying == (source.clip.name == "CrossingSong"), "Only river score");
@@ -73,7 +86,10 @@ namespace AfterRiver.Tests
             yield return Click("Depart");
             Check(GameObject.Find("ReplayTutorial") != null, "Offer tutorial even after execution");
             yield return Click("Accept");
-            yield return new WaitForSecondsRealtime(1.45f);
+            yield return new WaitForSecondsRealtime(3.3f);
+            Check(Read("Speaker") == "강림차사", "Free start keeps story");
+            yield return Click("SkipStory");
+            yield return new WaitForSecondsRealtime(1.2f);
             Check(GameObject.Find("Order") == null && GameObject.Find("FirstHaulFocus") == null &&
                 GameObject.Find("FirstStroke") == null && GameObject.Find("FirstLesson") == null, "Free start");
             yield return Capture("FreeRun");
@@ -130,15 +146,22 @@ namespace AfterRiver.Tests
             {
                 Check(Read("TodayGross") == "60닢" && Read("NetPay") == "+24닢", "Reopen review");
                 yield return Click("ConfirmReport");
-                yield return new WaitForSecondsRealtime(.47f);
+                yield return new WaitForSecondsRealtime(.16f);
+                yield return Capture("Impact");
+                Check(GameObject.Find("SealDust") != null, "Pooled dust at impact");
                 Check(GameObject.Find("PaidSeal") != null && GameObject.Find("ConfirmReport") == null, "Stamp");
                 yield return Capture("Stamp");
                 yield break;
             }
             if (stage == "reportRestore")
             {
+                Check(GameObject.Find("SealDust") == null, "No repeated dust");
                 Check(Read("ReportHeading") == "정산 완료" && Read("ClosingWallet") == "24닢", "Recover credit");
                 Check(GameObject.Find("ConfirmReport") == null && Read("ReportStats").Contains("인양 5회"), "No double pay");
+                yield return new WaitForSecondsRealtime(1f);
+                Check(Read("Speaker") == "여우 상인", "Resume after stamp");
+                yield return Click("SkipStory");
+                yield return new WaitForSecondsRealtime(.55f);
                 yield return Capture("Settled");
                 yield return Click("ReportTitle");
                 yield return new WaitForSecondsRealtime(.75f);
@@ -211,6 +234,13 @@ namespace AfterRiver.Tests
             yield return new WaitForSecondsRealtime(.55f);
             bool resume = stage == "resume";
             bool quiet = stage == "quiet";
+            if (stage.StartsWith("shop"))
+            {
+                yield return CheckMarket(stage);
+                Debug.Log("[Shift] " + stage + " failures=" + failures);
+                Application.Quit(failures == 0 ? 0 : 1);
+                yield break;
+            }
             if (stage.StartsWith("report"))
             {
                 yield return CheckReport(stage);
@@ -309,12 +339,12 @@ namespace AfterRiver.Tests
                 if (quiet) yield return Click("SkipStory");
                 else
                 {
-                    if (Read("BeginShiftText") == "전체 보기") yield return Click("DialoguePanel");
+                    if (!Read("Dialogue").EndsWith("보이느냐.")) yield return Click("DialoguePanel");
                     Check(Read("Dialogue").EndsWith("보이느냐."), "Complete sentence");
                     yield return Capture("Order");
                     yield return Click("DialoguePanel");
                     Check(Read("Speaker") == "강림차사", "Only the officer speaks");
-                    Check(Read("BeginShiftText") == "전체 보기", "Typewriter active");
+                    Check(Read("BeginShiftText") == "다음", "Typewriter active");
                     yield return new WaitForSecondsRealtime(.26f);
                     Check(Read("Dialogue").Length > 0 && Read("Dialogue").Length < 40, "Partial line");
                     yield return Click("DialoguePanel");
@@ -322,14 +352,14 @@ namespace AfterRiver.Tests
                     yield return Press(Key.Enter);
                     yield return new WaitForSecondsRealtime(.42f);
                     yield return Capture("Gourd");
-                    if (Read("BeginShiftText") == "전체 보기") yield return Press(Key.Space);
+                    if (!Read("Dialogue").EndsWith("다섯 번이다.")) yield return Press(Key.Space);
                     yield return Click("BeginShift");
                     yield return Click("DialoguePanel");
                     Check(Read("Dialogue").Contains("목을 벤다"), "Death penalty");
                     yield return Capture("Orders");
                     yield return Click("BeginShift");
                     yield return Click("DialoguePanel");
-                    Check(Read("BeginShiftText") == "일 시작", "Last instruction");
+                    Check(Read("BeginShiftText") == "다음" && Read("Dialogue").Contains("갓선비"), "Last instruction");
                     yield return Click("BeginShift");
                     yield return new WaitForSecondsRealtime(1.08f);
                 }

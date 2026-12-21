@@ -14,6 +14,10 @@ namespace AfterRiver.Presentation
         private AudioClip purse, taxSeal;
         private static readonly Vector2 GrossSlot = At(322, 195);
         private long reportRevision;
+        private const float StrikeAt = .29f;
+        private readonly MaskableGraphic[] dust = new MaskableGraphic[32];
+        private Texture2D dustCloud;
+        private GameObject sealDust;
         private float reportTime;
         private bool stamping, inked, credited, walletShown;
         private Color Danger => UiTheme.Get(UiRole.Danger, new Color32(255, 141, 119, 255));
@@ -29,7 +33,7 @@ namespace AfterRiver.Presentation
         private void BuildLedger()
         {
             purse = Resources.Load<AudioClip>("FirstShift/Purse");
-            taxSeal = Resources.Load<AudioClip>("FirstShift/TaxSeal");
+            taxSeal = Resources.Load<AudioClip>("FirstShift/JudgmentStamp");
             pausePanel = Overlay("PausePanel");
             var pause = Frame(pausePanel.transform, "Rest", 640, 360, 644, 314).transform;
             Label(pause, "RestTitle", "일시정지", 322, 54, 520, 30, Gold);
@@ -41,7 +45,7 @@ namespace AfterRiver.Presentation
             var page = Frame(ledger.transform, "LedgerPage", 640, 360, 920, 596).transform;
             Box(page, "Spine", 24, 298, 6, 592, new Color32(126, 56, 48, 255));
             for (int i = 0; i < 6; i++) Box(page, "Thread", 20, 58 + i * 96, 34, 5, Gold);
-            Label(page, "LedgerRank", "수습 차사   /   첫날", 159, 50, 224, 18, quiet);
+            ledgerRank = Label(page, "LedgerRank", "수습 차사   /   첫날", 159, 50, 224, 18, quiet);
             reportHeading = Label(page, "ReportHeading", "", 460, 50, 350, 33, Gold, 60);
             Label(page, "Office", "삼도천   ◆   인양소", 780, 50, 228, 18, quiet);
             RuleLine(page, 93);
@@ -59,13 +63,26 @@ namespace AfterRiver.Presentation
             Box(sealMark.transform, "SealLine", 52, 52, 94, 94, paper);
             Box(sealMark.transform, "Cinnabar", 52, 52, 88, 88, red);
             Label(sealMark.transform, "Paid", "납 부\n완 료", 52, 51, 88, 23, Color.white, 88);
+            sealDust = Place(page, "SealDust", 789, 291, 0, 0).gameObject;
+            dustCloud = MakePixels("DustCloud", DustPixel);
+            for (int i = 0; i < dust.Length; i++)
+            {
+                if (IsCloud(i))
+                {
+                    dust[i] = Art(sealDust.transform, dustCloud, 0, 0, 23 + i % 5 * 3, 18 + i % 7);
+                    if (i % 3 == 1) ((RawImage)dust[i]).uvRect = new Rect(1, 0, -1, 1);
+                }
+                else dust[i] = Box(sealDust.transform, "Dust", 0, 0, 4, 4, paper);
+            }
+            sealDust.SetActive(false);
             RuleLine(page, 386);
             reportStatus = Label(page, "ReportStatus", "", 460, 423, 844, 23, Gold);
             reportNote = Label(page, "ReportNote", "", 460, 465, 850, 18, paper);
             confirmReport = ButtonAt(page, "ConfirmReport", "납부 확정", 231, 537, 208, ConfirmReport);
             payButton = confirmReport.transform.parent.gameObject;
             returnButton = ButtonAt(page, "CancelReport", "강가로 돌아가기", 693, 537, 208, CancelReport).transform.parent.gameObject;
-            ButtonAt(page, "ReportTitle", "저장 후 타이틀", 462, 537, 208, Exit);
+            marketEntry = (RectTransform)ButtonAt(page, "EnterMarket", "장터로 이동", 344, 537, 208, EnterMarket).transform.parent;
+            reportExit = (RectTransform)ButtonAt(page, "ReportTitle", "저장 후 타이틀", 462, 537, 208, Exit).transform.parent;
         }
 
         private void RuleLine(Transform page, int y)
@@ -128,18 +145,24 @@ namespace AfterRiver.Presentation
             ledger.gameObject.SetActive(true);
             bool settled = state.report == ReportStage.Settled;
             bool shortPay = state.Shortfall > 0;
+            ledgerRank.text = $"{state.Rank} 차사   /   {day}일차";
+            marketEntry.gameObject.SetActive(settled && day < 7 && !state.merchantPending);
+            reportExit.anchoredPosition = At(settled && day < 7 ? 576 : 462, 537);
             reportTime = opening && Fade ? 0 : 1;
             ledger.alpha = reportTime;
             ledger.interactable = !opening || !Fade;
             stamping = false;
+            sealDust.SetActive(false);
+            reportExit.gameObject.SetActive(!state.merchantPending);
             sealMark.SetActive(settled);
+            ((RectTransform)sealMark.transform).anchoredPosition = At(789, 291);
             sealMark.transform.localScale = Vector3.one;
             reportHeading.text = settled ? "정산 완료" : "업무 보고";
             reportStats.text = $"인계 {state.delivered}명     /     인양 {state.actionId}회     /     남은 기회 {state.Remaining}회";
             gross.text = state.earnings + "닢";
             gross.rectTransform.anchoredPosition = opening && Fade ? At(168, -24) : GrossSlot;
             newBalance.transform.localScale = Vector3.one;
-            levy.text = shortPay ? "납부 불가" : "-" + ShiftProgress.FirstQuota + "닢";
+            levy.text = shortPay ? "납부 불가" : "-" + state.Quota + "닢";
             levy.color = shortPay ? Danger : paper;
             takeHome.text = shortPay ? "—" : "+" + state.NetIncome + "닢";
             oldBalance.text = state.OpeningBalance + "닢";
@@ -147,23 +170,24 @@ namespace AfterRiver.Presentation
             walletLabel.text = settled ? "현재 보유액" : "납부 후 보유액";
             payButton.SetActive(!settled);
             returnButton.SetActive(!settled);
-            confirmReport.text = shortPay ? "참수 감수하고 보고" : ShiftProgress.FirstQuota + "닢 납부 확정";
+            confirmReport.text = shortPay ? "참수 감수하고 보고" : state.Quota + "닢 납부 확정";
             confirmReport.color = shortPay ? Danger : paper;
             reportStatus.color = shortPay ? Danger : Mint;
             if (settled)
             {
-                reportStatus.text = $"납부 완료   ·   내일 할당 {data.quotas[1]}닢";
-                reportNote.text = "첫날 근무를 마쳤습니다. 타이틀의 근무 장부에서 정산 내역을 확인하세요.";
+                reportStatus.text = day == 7 ? "납부 완료" : $"납부 완료   ·   내일 할당 {data.quotas[day]}닢";
+                reportNote.text = state.merchantPending ? "나루 건너편에서 누군가 손짓한다." :
+                    "남은 명전으로 장터에서 물품을 사면 다음 인양에 배율이 붙습니다.";
             }
             else if (shortPay)
             {
-                reportStatus.text = $"할당 {ShiftProgress.FirstQuota}닢에 {state.Shortfall}닢 부족   ·   지금 보고하면 참수됩니다";
+                reportStatus.text = $"할당 {state.Quota}닢에 {state.Shortfall}닢 부족   ·   지금 보고하면 참수됩니다";
                 reportNote.text = "보유액으로는 납부할 수 없습니다. 강가로 돌아가 남은 기회를 사용하세요.";
             }
             else
             {
                 reportStatus.text = state.Remaining > 0 ? $"지금 납부하면 남은 인양 {state.Remaining}회를 포기합니다" :
-                    (state.earnings - result.Pay < ShiftProgress.FirstQuota && finalHaul && result.Pay > 0 ?
+                    (state.earnings - result.Pay < state.Quota && finalHaul && result.Pay > 0 ?
                         "마지막 인양으로 할당 달성" : "오늘 인양을 모두 마쳤습니다");
                 reportNote.text = state.Remaining > 0 ? "더 인양해서 번 품삯은 전부 순수입에 더해집니다." :
                     "납부를 확정하면 순수입이 지갑에 들어갑니다.";
@@ -191,6 +215,7 @@ namespace AfterRiver.Presentation
             // 확정은 이미 저장됐다. 이후에는 연출만 진행하며 이어하기에서 재생하지 않는다.
             reportTime = 0;
             stamping = true;
+            reportExit.gameObject.SetActive(false);
             inked = credited = walletShown = false;
             ledger.alpha = 1;
             payButton.SetActive(false);
@@ -202,9 +227,58 @@ namespace AfterRiver.Presentation
             levy.text = "";
             if (!Motion)
             {
-                Play(taxSeal, .48f);
+                Play(taxSeal, .74f);
                 if (state.NetIncome > 0) Play(purse, .29f);
                 DisplayReport(false);
+            }
+        }
+
+        private static bool IsCloud(int index) => (index / 4 + index) % 2 == 0;
+
+        private static Color DustPixel(int x, int y)
+        {
+            int row = y / 4;
+            int col = x / 4;
+            bool inside = row switch
+            {
+                1 => col >= 1 && col < 6,
+                2 => col < 7,
+                3 => true,
+                4 => col >= 1 && col < 7,
+                5 => col >= 2 && col < 5,
+                6 => col >= 3 && col < 5,
+                _ => false
+            };
+            if (!inside) return Color.clear;
+            return row <= 2 ? new Color32(170, 142, 117, 185) : Color.white;
+        }
+
+        private void ScatterDust(float age)
+        {
+            if (!sealDust.activeSelf) return;
+            if (age >= .69f)
+            {
+                sealDust.SetActive(false);
+                return;
+            }
+            // 장부 모서리와 금액을 가리지 않도록 도장 네 변에서만 짧게 퍼진다.
+            for (int i = 0; i < dust.Length; i++)
+            {
+                bool puff = IsCloud(i);
+                float t = Mathf.Clamp01(age / ((puff ? .54f : .29f) + i % 5 * .036f));
+                float along = (i / 4 - 3.5f) * 12 + (i * 13 % 17 - 8);
+                float spread = t * (2 - t);
+                float r = 49 + spread * (16 + i * 5 % 9 * 4);
+                float x = (i % 4 < 2 ? r : along * (1 + spread * .6f)) * (i % 2 == 0 ? 1 : -1);
+                float y = (i % 4 < 2 ? along * (1 + spread * .6f) : r * .86f) * (i % 2 == 0 ? 1 : -1);
+                x += (i % 5 - 2) * 6 * t;
+                y += puff ? -18 * t * t : 38 * t * t - 18 * t;
+                var part = dust[i];
+                part.rectTransform.anchoredPosition = At(Mathf.Round(x), Mathf.Round(y));
+                part.rectTransform.localScale = Vector3.one * (puff ? .7f + t * 1.32f : 1.3f - t);
+                Color color = puff ? new Color32(226, 206, 166, 174) : new Color32(255, 211, 140, 246);
+                color.a *= 1 - Mathf.SmoothStep(0, 1, t);
+                part.color = color;
             }
         }
 
@@ -220,23 +294,38 @@ namespace AfterRiver.Presentation
                     gross.rectTransform.anchoredPosition = Vector2.Lerp(At(168, -24), GrossSlot, progress);
                     if (reportTime >= .31f) ledger.interactable = true;
                 }
+                if (state.merchantPending)
+                {
+                    if (reportTime >= (Motion ? 1.85f : 1)) CallMerchant();
+                    return;
+                }
                 if (!back) return;
                 if (state.report == ReportStage.Settled) Exit();
                 else CancelReport();
                 return;
             }
             if (skip || back) { DisplayReport(false); return; }
-            if (!inked && reportTime >= .29f)
+            if (!inked && reportTime >= .09f)
+            {
+                float drop = Mathf.Clamp01((reportTime - .09f) / (StrikeAt - .09f));
+                float height = 1 - drop * drop;
+                sealMark.SetActive(true);
+                sealMark.transform.localScale = Vector3.one * (1 + height * .55f);
+                ((RectTransform)sealMark.transform).anchoredPosition = At(789, 291 - 38 * height);
+            }
+            if (!inked && reportTime >= StrikeAt)
             {
                 inked = true;
-                levy.text = "-" + ShiftProgress.FirstQuota + "닢";
-                sealMark.SetActive(true);
-                Play(taxSeal, .48f);
+                levy.text = "-" + state.Quota + "닢";
+                sealDust.SetActive(true);
+                Play(taxSeal, .74f);
             }
             if (inked)
             {
-                float t = Mathf.Clamp01((reportTime - .29f) / .16f);
-                sealMark.transform.localScale = Vector3.one * Mathf.Lerp(1.6f, 1, Mathf.Sqrt(t));
+                float age = reportTime - StrikeAt;
+                float rebound = Mathf.Clamp01(age / .13f);
+                sealMark.transform.localScale = Vector3.one * (1 - .09f * Mathf.Sin(rebound * Mathf.PI * 2) * (1 - rebound));
+                ScatterDust(age);
             }
             if (!credited && reportTime >= .71f)
             {

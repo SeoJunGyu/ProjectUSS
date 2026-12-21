@@ -9,7 +9,7 @@ namespace AfterRiver.Presentation
         public static ResourceRequest[] Preload()
         {
             string[] names = { "River", "Signs", "MoonGate", "Magistrate", "Brush0", "Brush1", "Brush2", "Skiff", "Ferry",
-                "Arrive", "Gather", "Seal", "Purse", "TaxSeal", "String0", "String1", "String2", "String3", "String4",
+                "Arrive", "Gather", "Seal", "Purse", "JudgmentStamp", "String0", "String1", "String2", "String3", "String4",
                 "String5", "Drop0", "Drop1", "Drop2", "Drop3" };
             var requests = new ResourceRequest[names.Length];
             for (int i = 0; i < names.Length; i++)
@@ -17,7 +17,7 @@ namespace AfterRiver.Presentation
             return requests;
         }
 
-        private static readonly string[] dialogue =
+        private static readonly string[] orders =
         {
             "고개를 들어라. 네 이름이 이 명부에 보이느냐.",
             "저승문을 넘지 못한 넋을 거둬라.\n한 놈을 넘길 때마다 네 앞으로 품삯이 찍힌다.",
@@ -26,6 +26,18 @@ namespace AfterRiver.Presentation
             "맨 왼쪽 달토끼부터 오른쪽으로 넷을 거둬라.\n마지막 갓선비까지 잇기 전엔 손을 떼지 마라."
         };
 
+        private static readonly string[] greeting =
+        {
+            "이보게, 자네 신입인가?",
+            "그 호리병은 강림 나리가 내준 게로군.\n첫날부터 목이 붙어 돌아오다니, 제법이야.",
+            "난 저승 장터에서 좌판을 벌이는 여우일세.\n내일도 무사히 돌아오고 싶거든, 내 가게에 들르게."
+        };
+
+        private string[] dialogue;
+        private bool isMerchant;
+        private int LineCount => isMerchant || state.tutorialRun ? dialogue.Length : dialogue.Length - 1;
+        private Texture2D magistrate, merchant;
+        private Text speaker, chapter;
         private HarborOpening harbor;
         private readonly Sprite[] poses = new Sprite[8];
         private RawImage officer;
@@ -58,7 +70,7 @@ namespace AfterRiver.Presentation
         }
         private RawImage boat, boatLight, moonlight;
         private readonly RawImage[] fires = new RawImage[9];
-        private Text nextCaption, storyLine;
+        private Text storyLine;
         private GameObject skipStory;
         private int page;
         private float storyTime, lineTime;
@@ -84,11 +96,12 @@ namespace AfterRiver.Presentation
             boat = Art(stage, Resources.Load<Texture2D>("FirstShift/Skiff"), 640, 500, 240, 96);
             boatLight = Art(boat.transform, halo, 105, 33, 155, 124);
             Box(stage, "Night", 640, 32, 1280, 64, new Color32(7, 14, 33, 230));
-            Label(stage, "Chapter", "첫날    /    삼도천 나루", 212, 32, 390, 22, Gold);
+            chapter = Label(stage, "Chapter", "첫날    /    삼도천 나루", 212, 32, 390, 22, Gold);
             skipStory = ButtonAt(stage, "SkipStory", "대화 건너뛰기", 1142, 32, 200, SkipStory).transform.parent.gameObject;
             conversation = Place(stage, "Conversation", 640, 360, 1280, 720).gameObject.AddComponent<CanvasGroup>();
             Transform panel = conversation.transform;
-            officer = Art(panel, Resources.Load<Texture2D>("FirstShift/Magistrate"), 243, 329, 360, 396);
+            magistrate = Resources.Load<Texture2D>("FirstShift/Magistrate");
+            officer = Art(panel, magistrate, 243, 329, 360, 396);
             reaper = Box(panel, "SilentReaper", 1044, 349, 256, 320, Color.white);
             for (int i = 0; i < poses.Length; i++) poses[i] = harbor.GetReaperPose(i);
             reaper.sprite = poses[0];
@@ -103,15 +116,20 @@ namespace AfterRiver.Presentation
             advance.onClick.AddListener(AdvanceStory);
             Box(panel, "GoldLine", 640, 510, 1280, 3, new Color32(150, 78, 55, 255));
             Frame(panel, "NamePlate", 212, 509, 244, 48);
-            Label(panel, "Speaker", "강림차사", 212, 509, 238, 24, Gold);
+            speaker = Label(panel, "Speaker", "강림차사", 212, 509, 238, 24, Gold);
             storyLine = Label(panel, "Dialogue", "", 545, 618, 892, 26, paper, 128);
             storyLine.alignment = TextAnchor.MiddleLeft;
             storyLine.lineSpacing = 1.25f;
-            nextCaption = ButtonAt(panel, "BeginShift", "다음", 1112, 653, 168, AdvanceStory);
+            ButtonAt(panel, "BeginShift", "다음", 1112, 653, 168, AdvanceStory);
         }
 
         private void PrepareStory()
         {
+            isMerchant = false;
+            dialogue = orders;
+            officer.texture = magistrate;
+            speaker.text = "강림차사";
+            chapter.text = "첫날    /    삼도천 나루";
             letter.gameObject.SetActive(hasOrder);
             letter.alpha = 1;
             conversation.gameObject.SetActive(false);
@@ -119,6 +137,21 @@ namespace AfterRiver.Presentation
             storyTime = 0;
             page = 0;
             if (hasOrder) AnimateRiver(0);
+        }
+
+        private void CallMerchant()
+        {
+            isMerchant = true;
+            dialogue = greeting;
+            if (merchant == null) merchant = CreateMerchantAtlas();
+            officer.texture = merchant;
+            speaker.text = "여우 상인";
+            chapter.text = "첫날    /    나루의 손님";
+            step = Step.Order;
+            storyTime = SailingTime;
+            letter.gameObject.SetActive(true);
+            harbor.PlayScore(HarborOpening.Score.Market);
+            ShowLine(0);
         }
 
         private void UpdateCrossing(float delta)
@@ -144,6 +177,7 @@ namespace AfterRiver.Presentation
             inputFrame = Time.frameCount;
             step = hasOrder ? Step.Order : Step.Ready;
             if (hasOrder) ShowLine(0);
+            else if (state.report == AfterRiver.Saves.ReportStage.Market) ShowMarket(false);
             else if (state.report != AfterRiver.Saves.ReportStage.River && !state.IsExecuted)
                 DisplayReport(false);
         }
@@ -177,10 +211,9 @@ namespace AfterRiver.Presentation
             letters = 0;
             nextLetter = index == 0 && Fade ? .38f : .02f;
             storyLine.text = "";
-            nextCaption.text = "전체 보기";
-            skipStory.SetActive(page + 1 < dialogue.Length);
-            gift.enabled = giftLight.enabled = page == 2 || page == 3;
-            if (page == 2) Play(drops[2], .24f);
+            skipStory.SetActive(page + 1 < LineCount);
+            gift.enabled = giftLight.enabled = !isMerchant && (page == 2 || page == 3);
+            if (!isMerchant && page == 2) Play(drops[2], .24f);
             conversation.gameObject.SetActive(true);
             AnimateConversation(0);
         }
@@ -191,6 +224,7 @@ namespace AfterRiver.Presentation
             storyTime += dt;
             AnimateRiver(1);
             float reveal = Fade ? Mathf.SmoothStep(0, 1, (storyTime - SailingTime) / .45f) : 1;
+            if (isMerchant) letter.alpha = reveal;
             conversation.alpha = reveal;
             if (gift.enabled)
             {
@@ -227,7 +261,6 @@ namespace AfterRiver.Presentation
         {
             letters = dialogue[page].Length;
             storyLine.text = dialogue[page];
-            nextCaption.text = page + 1 == dialogue.Length ? "일 시작" : "다음";
         }
 
         private void AdvanceStory()
@@ -240,7 +273,7 @@ namespace AfterRiver.Presentation
                 inputFrame = Time.frameCount;
                 return;
             }
-            if (page + 1 == dialogue.Length) Begin();
+            if (page + 1 == LineCount) Begin();
             else ShowLine(page + 1);
         }
 
@@ -253,6 +286,14 @@ namespace AfterRiver.Presentation
         private void UpdateLanding(float dt)
         {
             timer += dt;
+            if (isMerchant)
+            {
+                letter.alpha = Fade ? 1 - Mathf.SmoothStep(0, 1, timer / .4f) : 0;
+                if (letter.alpha > 0) return;
+                letter.gameObject.SetActive(false);
+                DisplayReport(false);
+                return;
+            }
             float t = Fade ? Mathf.Clamp01(timer / .95f) : 1;
             Shade(t);
             if (t >= .5f) letter.gameObject.SetActive(false);

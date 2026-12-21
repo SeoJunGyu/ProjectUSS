@@ -207,6 +207,11 @@ namespace AfterRiver.Presentation
             {
                 var tile = Frame(transform, "Charm" + i, 103 + 132 * i, 648, 124, 94);
                 slots[i] = tile;
+                int slot = i;
+                tile.raycastTarget = true;
+                var inspect = tile.gameObject.AddComponent<Button>();
+                inspect.navigation = new Navigation { mode = Navigation.Mode.None };
+                inspect.onClick.AddListener(() => InspectEquipped(slot));
                 charmImages[i] = Art(tile.transform, atlas, 62, 26, 48, 48);
                 knots[i] = Label(tile.transform, "Activated", "◆", 106, 16, 24, 15, Gold);
                 slotName[i] = Label(tile.transform, "Item", "", 62, 55, 120, 16, paper, 26);
@@ -215,14 +220,14 @@ namespace AfterRiver.Presentation
             lessonPanel = Place(transform, "FirstLesson", 435, 648, 790, 108).gameObject;
             var lesson = lessonPanel.transform;
             Art(lesson, marks[0], 31, 26, 22, 22).color = Mint;
-            Label(lesson, "MoonRule", "첫 인양은 달토끼 → 갓선비 → 달토끼 → 갓선비 순서로 담으세요.", 410, 26, 730, 19, Mint);
+            Label(lesson, "MoonRule", "첫날은 모두 초승달 무늬입니다. 달토끼부터 오른쪽으로 네 명을 이으세요.", 410, 26, 730, 19, Mint);
             for (int i = 0; i < 2; i++)
             {
                 int x = 36 + i * 378;
                 var soul = data.spirits[i * 3];
                 Art(lesson, atlas, x, 75, 48, 48).uvRect = Cell(soul.col, 0);
                 Label(lesson, "LessonName", soul.name + "  " + soul.@base + "닢", x + 103, 74, 142, 18, Gold);
-                Label(lesson, "LessonBonus", i == 0 ? "첫 순서면 +1닢" : "둘 이상 담으면 +1닢", x + 265, 74, 202, 17, paper);
+                Label(lesson, "LessonBonus", i == 0 ? "첫 순서면 +1닢" : "초승달 2명 이상 +1닢", x + 265, 74, 202, 17, paper);
             }
             Box(transform, "Divider", 835, 648, 2, 92, quiet);
             count = Label(transform, "SoulCount", "", 1045, 614, 390, 17, quiet);
@@ -243,6 +248,8 @@ namespace AfterRiver.Presentation
             BuildFeedback();
             BuildPopup();
             BuildLedger();
+            BuildMarket();
+            BuildBriefing();
             BuildVerdict();
             BuildStory();
             BuildCurtain();
@@ -285,6 +292,7 @@ namespace AfterRiver.Presentation
                 bookNames[i] = Label(icons.transform, "Name", "", x + 26, y - 13, 278, 19, Gold);
                 bookTips[i] = Label(icons.transform, "Rule", "", x + 26, y + 15, 278, 16, paper);
             }
+            openItems = ButtonAt(popup.transform, "BookItems", "물품 도감", 1055, 143, 162, OpenCatalogue).transform.parent;
             ButtonAt(popup.transform, "Dismiss", "돌아가기", 640, 574, 180, ClosePopup);
 #if UNITY_EDITOR || DEBUG || UNITY_INCLUDE_INSTRUMENTATION
             testOptions = Place(popup.transform, "Loadouts", 640, 360, 1280, 720).gameObject;

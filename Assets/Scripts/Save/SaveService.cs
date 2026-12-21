@@ -231,6 +231,21 @@ namespace AfterRiver.Saves
             // 구 버전의 네 번째 탭은 화면 탭으로 연결하되 파일 검증은 원본 값으로 한다.
             string expected = JsonUtility.ToJson(profile, true).Replace("\r\n", "\n");
             // 이전 저장 본문의 엄격한 검사를 유지하고, 새 필드만 기본값으로 읽는다.
+            if (profile.version < 9 && !content.Contains("\"tutorialRun\"") &&
+                !content.Contains("\"orderPending\"") && !content.Contains("\"merchantPending\""))
+                expected = expected.Replace(",\n            \"tutorialRun\": false,\n            \"orderPending\": false,\n            \"merchantPending\": false", "");
+            if (profile.version < 8 && !content.Contains("\"briefingPending\""))
+                expected = expected.Replace(",\n            \"briefingPending\": false", "");
+            if (profile.version < 7 && !content.Contains("\"equipped\"") && !content.Contains("\"stock\"") &&
+                !content.Contains("\"restocked\""))
+            {
+                if (profile.HasShift && profile.shifts[0] != null)
+                {
+                    profile.shifts[0].equipped = Array.Empty<int>();
+                    profile.shifts[0].stock = Array.Empty<int>();
+                }
+                expected = expected.Replace(",\n            \"equipped\": [],\n            \"stock\": [],\n            \"restocked\": false", "");
+            }
             if (profile.version < 6 && !content.Contains("\"wallet\"") && !content.Contains("\"report\""))
                 expected = expected.Replace(",\n            \"wallet\": 0,\n            \"report\": 0", "");
             if (profile.version < 5 && !content.Contains("\"firstHaulComplete\""))
@@ -304,6 +319,12 @@ namespace AfterRiver.Saves
             // 이전 버전에서 이미 인계까지 해 본 플레이어에게는 안내를 반복하지 않는다.
             if (profile.version < 5)
                 profile.firstHaulComplete = profile.HasShift && profile.shifts[0].actionId > 0;
+            if (profile.version < 9 && profile.HasShift && !profile.firstHaulComplete)
+            {
+                var shift = profile.shifts[0];
+                if (shift.day == 1 && shift.actionId == 0 && shift.report == ReportStage.River)
+                    shift.orderPending = shift.tutorialRun = true;
+            }
             profile.version = PlayerProfile.CurrentVersion;
 
             return content.Trim().Replace("\r\n", "\n") == expected;

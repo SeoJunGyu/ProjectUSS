@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "id": 1,
+      "name": "엽전",
+      "mass": 1,
+      "price": 8,
+      "drawPercent": 40,
+      "iconKey": "Coin",
+      "soundKey": "Coin",
+      "rescueOnly": false
+    },
+    {
+      "id": 2,
+      "name": "방울",
+      "mass": 2,
+      "price": 18,
+      "drawPercent": 32,
+      "iconKey": "Bell",
+      "soundKey": "Bell",
+      "rescueOnly": false
+    },
+    {
+      "id": 3,
+      "name": "금비녀",
+      "mass": 3,
+      "price": 38,
+      "drawPercent": 18,
+      "iconKey": "Hairpin",
+      "soundKey": "Hairpin",
+      "rescueOnly": false
+    },
+    {
+      "id": 4,
+      "name": "닻",
+      "mass": 4,
+      "price": 0,
+      "drawPercent": 10,
+      "iconKey": "Anchor",
+      "soundKey": "Anchor",
+      "rescueOnly": false
+    },
+    {
+      "id": 5,
+      "name": "구명줄",
+      "mass": 2,
+      "price": 0,
+      "drawPercent": 0,
+      "iconKey": "Lifeline",
+      "soundKey": "Quest",
+      "rescueOnly": true
+    }
+  ]
+}

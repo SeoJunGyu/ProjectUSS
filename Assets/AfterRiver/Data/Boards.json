@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "id": 1,
+      "key": "Practice",
+      "columns": 3,
+      "depth": 6,
+      "itemIds": [
+        1,
+        1,
+        4,
+        2,
+        3,
+        1,
+        4,
+        2,
+        2,
+        1,
+        3,
+        1,
+        2,
+        4,
+        3,
+        4,
+        1,
+        1
+      ],
+      "mistFlags": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "fixedStartingRows": 2
+    },
+    {
+      "id": 2,
+      "key": "Rescue",
+      "columns": 3,
+      "depth": 4,
+      "itemIds": [
+        1,
+        2,
+        4,
+        2,
+        3,
+        1,
+        1,
+        4,
+        3,
+        4,
+        5,
+        4
+      ],
+      "mistFlags": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "fixedStartingRows": 0
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>저승 인양소 · Phase 0 리소스 검토</title>
+<style>
+@font-face{font-family:Galmuri;src:url('../../Assets/AfterRiver/Fonts/Galmuri11.ttf')}*{box-sizing:border-box}body{margin:0;background:#08141d;color:#f1e7d2;font-family:"Malgun Gothic",sans-serif;line-height:1.65;word-break:keep-all}main,header{max-width:1160px;margin:auto;padding:0 30px}header{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap;padding-block:20px;color:#91cfc6;letter-spacing:1px;font:16px Galmuri}nav{display:flex;gap:22px}a{color:#98dad1;text-underline-offset:.28em}header a{text-decoration:none}h1,h2,h3,p{margin:0}h1,h2,h3,button,.items strong{font-family:Galmuri,sans-serif;font-weight:normal}h1{font-size:clamp(32px,5.3vw,69px);color:#ffde9c;line-height:1.4}h2{font-size:28px;line-height:1.4}h3{font-size:20px;margin:24px 0 10px}p{color:#a6bdc7;font-size:15px;margin-top:7px}section{margin-top:42px}.hero{display:flex;align-items:center;position:relative;aspect-ratio:16/6.3;overflow:hidden;border:1px solid #27414c;background:#101f2e}.hero img{position:absolute;width:100%;image-rendering:pixelated}.hero .person{width:11.5%;left:72.45%;top:calc(50% - 3.55%)}.hero .shade{position:absolute;inset:0;background:linear-gradient(90deg,#05101beb 0,#05101bac 34%,transparent 70%)}.intro{z-index:1;padding:4.8%;max-width:63%}.intro p{color:#ecdec1}.intro small,.sectionNo{font:16px Galmuri;color:#86d6c8;display:block;margin:0 0 10px}button{cursor:pointer;border:1px solid #456674;background:#102b37;color:#d8e4df;border-radius:4px;font-size:15px;padding:10px 14px}button:hover,button:focus-visible,button.playing{color:#ffdb8d;border-color:#ffce80}button.primary{background:#ffca76;color:#13202b;border-color:#ffca76;margin-top:21px}button.primary.playing{background:#9cd5c3}button:disabled{opacity:.4}.grid{display:grid;gap:12px}.scene{grid-template-columns:1fr 1fr;margin-top:20px}.scene img{width:100%;display:block;image-rendering:pixelated}.scene small,.meta{display:block;color:#83a7b4;font:13px monospace;margin-top:5px;overflow-wrap:anywhere}.items{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.items a{text-decoration:none;display:flex;flex-direction:column;align-items:center;text-align:center;padding:15px 4px;color:#f5e4c1;border:1px solid #213d4a;background:#102330}.items img{width:72px;height:72px;object-fit:contain;margin-bottom:10px}.items a:hover{border-color:#ffcb80}.items strong{font-size:17px}.tools,.row{display:flex;align-items:center;flex-wrap:wrap;gap:14px;justify-content:space-between}.tools{margin:16px 0}.tools span{color:#a9caca}.sounds{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}.sounds button{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px}.sounds button small{color:#a1bfcc;font:13px monospace}.sounds button.loop{background:#173839;border-color:#477673}input{accent-color:#ffc575;vertical-align:middle}table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:10px 12px;text-align:left;border-bottom:1px solid #26434f}th{color:#82c8bf;font-weight:normal;background:#102631}td:last-child{color:#e9ce98}details{margin:10px 0;border:1px solid #29424e;padding:13px 18px;background:#0e202b}summary{cursor:pointer;color:#eddbb7}pre{font-size:14px;max-height:370px;overflow:auto;color:#a3d5d5;line-height:1.45}footer{padding:32px 0 75px;color:#93abb7;border-top:1px solid #28404c;margin-top:42px}footer a{margin-right:14px}.notice{font:17px Galmuri;color:#ffe2b0;line-height:1.8;margin:18px 0}a:focus-visible,button:focus-visible{outline:3px solid #fff2be;outline-offset:3px}@media(max-width:710px){.intro{max-width:100%;padding:24px 14px}.hero{aspect-ratio:auto;min-height:260px}.hero img{min-width:500px;right:-42px}.hero .person{display:none}.hero .shade{background:#0008}.scene{grid-template-columns:1fr}main,header{padding-inline:14px}.wide{overflow:auto}table{min-width:530px}.intro p{font-size:13px}header{font-size:14px}nav{gap:13px}}
+</style><style>
+.hero{aspect-ratio:16/9;min-height:0;isolation:isolate;container-type:inline-size}
+.hero .land{inset:0;width:100%;height:100%;min-width:0}
+.hero .person{position:absolute;right:auto;display:block;min-width:0;width:11.25%;height:auto;left:67%;top:67.5%;transform:translate(-50%,-100%)}
+.hero .rope,.hero .tool{display:none}.hero.board .person{width:6.25%;left:64%;top:22%}
+.hero.board .tool{display:block;min-width:0;width:7.5%;left:49.375%;right:auto;top:27%;transform:translate(-50%,-50%)}
+.hero.board .rope{display:block;position:absolute;left:49.375%;transform:translateX(-50%);top:7.4%;height:14.4%;width:0.47%;background:linear-gradient(90deg,#381f28 0 33%,#e3984c 33% 67%,#8e4829 67%)}
+.hero .shade{background:linear-gradient(90deg,#030914b3 0,transparent 60%)}.intro{max-width:56%;padding:5%}
+.hero.board .shade{background:none}.hero.board .intro{display:none}
+.hero p{font-size:clamp(10px,1.55cqw,16px);text-shadow:1px 1px #00101a}.hero h1{font-size:6.6cqw;text-shadow:0 .4cqw #512521}
+.hero .intro small{font-size:1.65cqw;margin-bottom:1.5cqw;color:#9bf4df}
+.hero .intro button{font-size:1.5cqw;margin-top:2.3cqw;padding:1cqw 1.5cqw}
+.items img{width:96px;height:96px;image-rendering:pixelated}
+.tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+.tabs button{padding:9px 14px}.tabs [aria-pressed=true]{background:#f4c579;color:#201b23;border-color:#f4c579}
+#layer{margin-left:auto}.hero.hide .person,.hero.hide .intro,.hero.hide .shade,.hero.hide .tool,.hero.hide .rope{display:none}
+@media(max-width:710px){.hero .intro small{font-size:2.3cqw}.intro p{display:none}.hero .intro button{font-size:2.5cqw;margin-top:3cqw;padding:1.4cqw}.hero h1{font-size:7.4cqw}.tabs button{font-size:12px;padding:7px}.items img{width:80px;height:80px}}
+</style>
+<style>header,main{max-width:1020px}.hero{border:none;outline:1px solid #27414c}#artboard{image-rendering:pixelated;width:100%;height:100%;display:block}body{background:#0d162f}.items a{background:#172b4a;border-color:#243d5c}.items img{width:96px;height:96px}button{background:#15314e;border-color:#396180}#listen{color:#ffe7a4}@media(max-width:570px){.tabs{gap:4px}.tabs button{padding:7px 5px}#layer{margin-left:0}}button:disabled{opacity:.45}#listen{color:#82ffe4}</style>
+<header><b>PROJECT USS　/　PHASE 0</b><nav><a href="#art">이미지</a><a href="#audio">소리</a><a href="#data">데이터</a><a href="#check">검증</a></nav></header>
+<main><div class="hero"><canvas id="artboard" width="320" height="180" aria-label="저승 인양소 타이틀과 인양 배경 조합"></canvas></div><div class="tabs"><button id="titleBtn" aria-pressed="true">타이틀</button><button id="boardBtn" aria-pressed="false">인양 화면</button><button id="before" aria-pressed="false">이전 버전 보기</button><button id="listen">소리와 함께 처음부터</button><button id="replay">다시 보기</button><button id="pauseScene">일시정지</button><button id="skip">입항 건너뛰기</button><button id="layer">배경만 보기</button></div><p id="sceneCaption">삼도천 나루터 · 320 × 180 격자로 그린 배경과 사공을 확인하세요.</p><style>.anim{margin-top:30px;background:#122848;border:1px solid #293e64;padding:16px}.frames{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:16px}.frames button{padding:6px 0;border-radius:0;background:#223956;color:#c0dcea;font:13px monospace}.frames button[aria-pressed=true]{border-color:#ffce80;color:#ffce80;background:#38486a;box-shadow:inset 0 0 0 1px #ffce80}.frames i{display:block;width:min(100%,96px);aspect-ratio:4/5;margin:auto;background:url('../../Assets/AfterRiver/Animation/FerrymanIdle.png') no-repeat;background-size:800% 100%;image-rendering:pixelated}.anim h3{margin:0}.anim .row{gap:8px}@media(max-width:660px){.frames{grid-template-columns:repeat(4,1fr)}}</style><div class="anim"><div class="row"><h3>사공의 대기 동작</h3><div><button id="motion">멈추기</button> <button id="resetPose">첫 프레임</button></div></div><p>32 × 40 픽셀 · 8장 · 2.5초 반복　원하는 프레임을 누르면 위 장면에서 멈춰 볼 수 있어요.</p><div class="frames"><button aria-label="대기 1번째 프레임"><i style="background-position:0.00000% 0"></i>01</button><button aria-label="대기 2번째 프레임"><i style="background-position:14.28571% 0"></i>02</button><button aria-label="대기 3번째 프레임"><i style="background-position:28.57143% 0"></i>03</button><button aria-label="대기 4번째 프레임"><i style="background-position:42.85714% 0"></i>04</button><button aria-label="대기 5번째 프레임"><i style="background-position:57.14286% 0"></i>05</button><button aria-label="대기 6번째 프레임"><i style="background-position:71.42857% 0"></i>06</button><button aria-label="대기 7번째 프레임"><i style="background-position:85.71429% 0"></i>07</button><button aria-label="대기 8번째 프레임"><i style="background-position:100.00000% 0"></i>08</button></div></div><section id="art"><span class="sectionNo">01　/　ART</span><h2>삼도천 나루터와 인양 도구</h2><p>배경은 320 × 180 격자를 2배로 저장했고, 사공은 32 × 40, 아이콘은 32 × 32 격자로 그렸어요. 그림을 누르면 개별 PNG 원본이 열립니다. 모든 스프라이트는 픽셀 단위로 표시합니다.</p><div id="icons"></div><details><summary>이전 아이콘과 비교</summary><img style="max-width:100%" alt="이전 스프라이트" src="Previous/SpritePreview.png"></details></section>
+<section id="audio"><span class="sectionNo">02　/　SOUND</span><h2>나루터에서 들리는 소리</h2><p>한 번에 한 곡씩 재생합니다. 녹색 버튼은 반복 재생하고 같은 버튼을 다시 누르면 멈춥니다.</p><div class="tools"><label>음량　<input id="gain" type="range" min="0" max="100" value="55"></label><span id="now" aria-live="polite">재생 대기</span><button id="stop">■　모두 정지</button></div><div class="sounds grid" id="sounds"></div></section>
+<section id="data"><span class="sectionNo">03　/　DATA</span><h2>다섯 밤의 장부</h2><p>숫자는 인양 수익과 의뢰에 적용할 기본값입니다. 아래 목록에서 원본 JSON 파일과 행별 내용을 확인하세요.</p><div class="wide"><table><thead><tr><th>밤</th><th>단서</th><th>뱃삯</th><th>의뢰 순서</th></tr></thead><tbody id="night"></tbody></table></div><h3>테이블 10종</h3><div id="tables"></div></section>
+<section id="check"><span class="sectionNo">04　/　REVIEW</span><h2>Phase 0 사용자 검증</h2><div class="notice">저승 인양소 · 엽전 × 2 · 금비녀 · 꼬임 강선 · 2,285냥 · 마지막 승객</div><p>⓪ 소리와 함께 처음부터를 눌러 혼불과 사공의 입항, 정박 후의 물결과 바람을 살펴보세요. 26초가 지나도 도입부의 종소리와 배가 다시 등장하지 않는지 확인하세요.</p><p>① 타이틀과 인양 화면을 바꿔 사공의 발 위치와 자석의 중심을 확인하세요. 닻의 양끝, 쌍극 자석의 간격, 아이콘 외곽과 한글 표시도 비교하세요.</p><p>② 계량대 입금과 줄 끊김을 비교하고 두 루프의 끝에서 소리가 자연스럽게 이어지는지 들어 보세요.</p><p>③ 첫째 밤 290냥, 다섯째 밤 630냥과 장비 7종을 확인하세요. 조정할 항목은 화면의 이름으로 전달하면 됩니다.</p></section>
+<footer>이 페이지는 검토용입니다. 표는 Phase 0 생성 시점의 사본이며 실제 기준은 연결된 JSON입니다.<br><a href="README.md">파일 구성과 출처</a><a href="../../Assets/AfterRiver/Fonts/Galmuri-OFL.txt">Galmuri11 글꼴 라이선스</a></footer></main>
+<script src="HarborTimeline.js"></script>
+<script>
+const data={"AudioCues":{"schemaVersion":1,"rows":[{"id":1,"clipKey":"Select","label":"선택","bus":"SFX","loop":false,"volume":0.8,"durationMs":140},{"id":2,"clipKey":"Confirm","label":"확정","bus":"SFX","loop":false,"volume":0.8,"durationMs":480},{"id":3,"clipKey":"Lower","label":"자석 내리기","bus":"SFX","loop":false,"volume":0.65,"durationMs":800},{"id":4,"clipKey":"Coin","label":"엽전","bus":"SFX","loop":false,"volume":0.7,"durationMs":800},{"id":5,"clipKey":"Bell","label":"방울","bus":"SFX","loop":false,"volume":0.69,"durationMs":1800},{"id":6,"clipKey":"Hairpin","label":"금비녀","bus":"SFX","loop":false,"volume":0.6,"durationMs":800},{"id":7,"clipKey":"Anchor","label":"닻","bus":"SFX","loop":false,"volume":0.65,"durationMs":800},{"id":8,"clipKey":"Attach","label":"연쇄 흡착","bus":"SFX","loop":false,"volume":0.62,"durationMs":800},{"id":9,"clipKey":"Snap","label":"줄 끊김","bus":"SFX","loop":false,"volume":0.8,"durationMs":800},{"id":10,"clipKey":"Warning","label":"과적 경고","bus":"SFX","loop":false,"volume":0.7,"durationMs":680},{"id":11,"clipKey":"Bank","label":"계량대 입금","bus":"SFX","loop":false,"volume":0.7,"durationMs":970},{"id":12,"clipKey":"Equip","label":"장비 장착","bus":"SFX","loop":false,"volume":0.7,"durationMs":850},{"id":13,"clipKey":"Quest","label":"유품 수집","bus":"SFX","loop":false,"volume":0.72,"durationMs":950},{"id":14,"clipKey":"Horn","label":"뱃고동","bus":"SFX","loop":false,"volume":0.66,"durationMs":2600},{"id":15,"clipKey":"Memory","label":"기억 해금","bus":"SFX","loop":false,"volume":0.85,"durationMs":3200},{"id":16,"clipKey":"RiverLoop","label":"나루터 물결","bus":"Ambient","loop":true,"volume":0.55,"durationMs":32000},{"id":17,"clipKey":"LanternsLoop","label":"등불 아래","bus":"BGM","loop":true,"volume":0.62,"durationMs":32000}]},"Boards":{"schemaVersion":1,"rows":[{"id":1,"key":"Practice","columns":3,"depth":6,"itemIds":[1,1,4,2,3,1,4,2,2,1,3,1,2,4,3,4,1,1],"mistFlags":[false,false,false,false,false,false,false,true,false,false,true,true,false,true,true,true,true,false],"fixedStartingRows":2},{"id":2,"key":"Rescue","columns":3,"depth":4,"itemIds":[1,2,4,2,3,1,1,4,3,4,5,4],"mistFlags":[false,false,false,false,false,false,false,true,false,false,false,false],"fixedStartingRows":0}]},"Endings":{"schemaVersion":1,"rows":[{"id":1,"key":"Alone","name":"마지막 승객","line":"나는 배에 탔다. 물살에 뒤집힌 장부의 마지막 장에\n내 서명이 한 줄 더 늘어났다.","minMemoriesAtDeparture":0},{"id":2,"key":"All","name":"빈 장부","line":"다들 배에 올랐다. 사공이 내 이름을 지웠다.\n돌아보니, 강 건너 인양소의 등불도 꺼져 있었다.","minMemoriesAtDeparture":3},{"id":3,"key":"Lost","name":"다시 첫날","line":"구명줄에 손이 닿기 전에 배가 떠났다.\n다시 첫날이다. 이번에는 누구를 기다리는지 안다.","minMemoriesAtDeparture":3}]},"Equipment":{"schemaVersion":1,"rows":[{"id":1,"name":"꼬임 강선","description":"허용 무게 +1. 네 번까지 중첩한다.","iconKey":"SteelCable","effect":"CapacityAdd","value":1,"secondaryValue":0,"resetScope":"Run","maxStacks":4},{"id":2,"name":"쌍극 자석","description":"추가로 붙은 물건마다 배율 +0.5.","iconKey":"TwinMagnet","effect":"BonusHalfStepsAdd","value":1,"secondaryValue":0,"resetScope":"Run","maxStacks":1},{"id":3,"name":"놋쇠 도금","description":"엽전 한 개의 값을 8냥에서 14냥으로 올린다.","iconKey":"BrassPlate","effect":"CoinPriceSet","value":14,"secondaryValue":0,"resetScope":"Run","maxStacks":1},{"id":4,"name":"물귀신 손","description":"처음 건진 안개 물건의 무게를 2 줄인다.","iconKey":"GhostHand","effect":"FirstMistMassReduce","value":2,"secondaryValue":0,"resetScope":"Attempt","maxStacks":1},{"id":5,"name":"야광 등불","description":"안개 물건의 값이 3배가 된다.","iconKey":"Lantern","effect":"MistMultiplierSet","value":3,"secondaryValue":0,"resetScope":"Run","maxStacks":1},{"id":6,"name":"닻갈이","description":"닻의 무게는 2, 가치는 30냥이 된다.","iconKey":"AnchorForge","effect":"AnchorMassAndPriceSet","value":2,"secondaryValue":30,"resetScope":"Run","maxStacks":1},{"id":7,"name":"안전 매듭","description":"밤마다 첫 과적 직전의 짐을 지켜 준다.","iconKey":"SafetyKnot","effect":"PreventOverload","value":1,"secondaryValue":0,"resetScope":"Night","maxStacks":1}]},"Items":{"schemaVersion":1,"rows":[{"id":1,"name":"엽전","mass":1,"price":8,"drawPercent":40,"iconKey":"Coin","soundKey":"Coin","rescueOnly":false},{"id":2,"name":"방울","mass":2,"price":18,"drawPercent":32,"iconKey":"Bell","soundKey":"Bell","rescueOnly":false},{"id":3,"name":"금비녀","mass":3,"price":38,"drawPercent":18,"iconKey":"Hairpin","soundKey":"Hairpin","rescueOnly":false},{"id":4,"name":"닻","mass":4,"price":0,"drawPercent":10,"iconKey":"Anchor","soundKey":"Anchor","rescueOnly":false},{"id":5,"name":"구명줄","mass":2,"price":0,"drawPercent":0,"iconKey":"Lifeline","soundKey":"Quest","rescueOnly":true}]},"Memories":{"schemaVersion":1,"rows":[{"id":1,"name":"무전기","line":"“거기, 움직이지 마. 내가 데리러 갈게.” 물에 빠진 나에게 말을 건 목소리도 내 것이었다.","reward":"다음 판 첫 장비 후보 미리 보기","unlockKey":"FirstOffer","iconKey":"Radio","soundKey":"Memory"},{"id":2,"name":"승선 명부","line":"내 이름 아래로 수십 명의 이름이 남아 있다. 귀환 도장은 내 이름에만 찍혀 있다.","reward":"다음 판 장비 후보 하나 제외","unlockKey":"ExcludeOne","iconKey":"Ledger","soundKey":"Memory"},{"id":3,"name":"절단된 밧줄","line":"배를 가볍게 하려고 뒤에 묶인 배의 줄을 끊었다. 칼을 쥔 사람은 나였다.","reward":"다음 완주에서 구조 인양 해금","unlockKey":"Rescue","iconKey":"CutRope","soundKey":"Memory"}]},"Nights":{"schemaVersion":1,"rows":[{"id":1,"label":"첫째 밤","fare":290,"title":"쇳소리 두 번","dialogue":"엽전 두 개를 한꺼번에 건져 봐. 양옆이 붙으면 배율이 올라간다.","tip":"엽전 묶음을 고르고 내려가기. 손잡이를 감으면 장부에 입금된다.","requestItemIds":[1,2,3],"hasWorkshop":true},{"id":2,"label":"둘째 밤","fare":370,"title":"물속의 무전","dialogue":"물 위에는 나뿐인데, 무전기에서 네 목소리가 들려.","tip":"안개는 두 배로 팔린다. 먼저 과적 확률을 보고 감을지 결정하자.","requestItemIds":[2,1,4],"hasWorkshop":true},{"id":3,"label":"셋째 밤","fare":455,"title":"젖은 장부","dialogue":"네 서명이 저 아래까지 이어져. 뒤에 탄 사람들은 누구였을까?","tip":"다음 층을 보고 가벼운 물건을 먼저 집어 연쇄할 여유를 남기자.","requestItemIds":[3,4,2],"hasWorkshop":true},{"id":4,"label":"넷째 밤","fare":540,"title":"끊어진 매듭","dialogue":"줄이 닳아 끊어진 게 아니야. 누군가 칼을 썼어.","tip":"장비 목록과 배율을 확인하자. 매듭은 밤마다 한 번만 버틴다.","requestItemIds":[1,3,2],"hasWorkshop":true},{"id":5,"label":"다섯째 밤","fare":630,"title":"마지막 뱃고동","dialogue":"이 배에 타면 돌아간다. 그때는 네가 먼저 올라탔지.","tip":"마지막 뱃삯을 모아 사공에게 간다. 정산을 끝내면 기억을 확인하자.","requestItemIds":[4,2,1],"hasWorkshop":false}]},"Prologue":{"schemaVersion":1,"rows":[{"id":1,"speaker":"사공","line":"뱃삯이 없다고? 닷새만 저 자석으로 강바닥을 훑어.\n매일 밤 장부에 적힌 만큼 채우면 내 배에 태워 주지."},{"id":2,"speaker":"나","line":"먹물이 마르지도 않은 장부를 펼쳤다.\n첫 줄도, 마지막 줄도 내 서명이었다."},{"id":3,"speaker":"사공","line":"그 이름은 신경 쓰지 마. 줄이 버티는 동안만 네 물건이야.\n끊어지면 강이 도로 가져간다."}]},"RunRules":{"schemaVersion":1,"rows":[{"id":1,"nightCount":5,"attemptsPerNight":4,"columns":3,"depth":6,"baseCapacity":7,"bonusHalfSteps":1,"mistPriceMultiplier":2,"mistCounts":[0,0,1,2,2,2],"equipmentSlots":4,"offerCount":3,"rerollCost":50,"rerollsPerNight":1,"warningMargin":2,"assistUntilClears":1,"maxMemoriesPerRun":1,"chainIntervalSeconds":0.08}]},"Sprites":{"schemaVersion":1,"rows":[{"id":1,"spriteKey":"RiverTitle","label":"타이틀 나루터","category":"Scene","pixelArt":true},{"id":2,"spriteKey":"RiverBoard","label":"인양 수면","category":"Scene","pixelArt":true},{"id":3,"spriteKey":"Ferryman","label":"사공","category":"Scene","pixelArt":true},{"id":4,"spriteKey":"Magnet","label":"자석","category":"Scene","pixelArt":true},{"id":5,"spriteKey":"Mist","label":"안개","category":"Item","pixelArt":true},{"id":6,"spriteKey":"Coin","label":"엽전","category":"Item","pixelArt":true},{"id":7,"spriteKey":"Bell","label":"방울","category":"Item","pixelArt":true},{"id":8,"spriteKey":"Hairpin","label":"금비녀","category":"Item","pixelArt":true},{"id":9,"spriteKey":"Anchor","label":"닻","category":"Item","pixelArt":true},{"id":10,"spriteKey":"Lifeline","label":"구명줄","category":"Item","pixelArt":true},{"id":11,"spriteKey":"SteelCable","label":"꼬임 강선","category":"Equipment","pixelArt":true},{"id":12,"spriteKey":"TwinMagnet","label":"쌍극 자석","category":"Equipment","pixelArt":true},{"id":13,"spriteKey":"BrassPlate","label":"놋쇠 도금","category":"Equipment","pixelArt":true},{"id":14,"spriteKey":"GhostHand","label":"물귀신 손","category":"Equipment","pixelArt":true},{"id":15,"spriteKey":"Lantern","label":"야광 등불","category":"Equipment","pixelArt":true},{"id":16,"spriteKey":"AnchorForge","label":"닻갈이","category":"Equipment","pixelArt":true},{"id":17,"spriteKey":"SafetyKnot","label":"안전 매듭","category":"Equipment","pixelArt":true},{"id":18,"spriteKey":"Radio","label":"무전기","category":"Memory","pixelArt":true},{"id":19,"spriteKey":"Ledger","label":"승선 명부","category":"Memory","pixelArt":true},{"id":20,"spriteKey":"CutRope","label":"절단된 밧줄","category":"Memory","pixelArt":true},{"id":21,"spriteKey":"NameTag","label":"이름표","category":"UI","pixelArt":true},{"id":22,"spriteKey":"Warning","label":"과적 경고","category":"UI","pixelArt":true},{"id":23,"spriteKey":"Check","label":"완료","category":"UI","pixelArt":true},{"id":24,"spriteKey":"Pause","label":"일시정지","category":"UI","pixelArt":true},{"id":25,"spriteKey":"Save","label":"저장","category":"UI","pixelArt":true}]}}, root='../../Assets/AfterRiver/',el=id=>document.getElementById(id),img=k=>root+'Art/'+k+'.png'
+const hero=document.querySelector('.hero'),frame=el('artboard').getContext('2d');frame.imageSmoothingEnabled=false;
+let previous=false;let loaded=false,pieces={},useBoard=false,plain=false
+
+const sequence=window.harborTimeline,base=root+'TitleMotion/'
+const river=new Audio(base+'NightRiver.wav'),arrival=new Audio(base+'Crossing.wav')
+river.loop=true
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
+let sound=false,motion=!reduce,elapsed=reduce?6:0,last=0,position=-1,selected=-1
+const idleButtons=[...document.querySelectorAll('.frames button')]
+const caption='삼도천 나루터 · 6초 동안 입항한 뒤 바람과 물결이 이어져요. 소리와 함께 보려면 처음부터 재생하세요.'
+function frameAt(t){
+ const tick=Math.floor(t*sequence.fps),start=sequence.loopStart
+ return tick<start?tick:start+(tick-start)%(sequence.frames.length-start)
+}
+function drawHarbor(){
+ const v=sequence.frames[frameAt(elapsed)].values
+ for(let i=0;i<v.length;i+=4){
+  let part=sequence.sprites[v[i]]
+  if(plain&&part.key==='logo')continue
+  if(part.key.startsWith('pose')&&selected>=0)part=sequence.sprites[sequence.sprites.findIndex(s=>s.key==='pose'+selected)]
+  frame.globalAlpha=v[i+3]/255
+  frame.drawImage(pieces.atlas,part.x,part.y,part.w,part.h,v[i+1],v[i+2],part.w,part.h)
+ }
+ frame.globalAlpha=1
+}
+function rect(x,y,w,h,c){frame.fillStyle=c;frame.fillRect(x,y,w,h)}
+let pose=0
+function actor(x,y,w,h){frame.drawImage(pieces.idle,pose*32,0,32,40,x,y,w,h)}
+function drawScene(){
+ if(!loaded)return
+ if(previous){
+frame.canvas.width=640;frame.canvas.height=360;frame.imageSmoothingEnabled=false;
+frame.drawImage(useBoard?pieces.oldRiverBoard:pieces.oldRiverTitle,0,0)
+if(plain)return
+if(!useBoard){frame.drawImage(pieces.oldFerryman,393,153,72,90)}
+else{frame.drawImage(pieces.oldFerryman,390,29,40,50);rect(315,27,2,51,'#d69144');frame.drawImage(pieces.oldMagnet,292,73,48,48)}
+return}
+if(frame.canvas.width!=320){frame.canvas.width=320;frame.canvas.height=180;frame.imageSmoothingEnabled=false;}
+
+ if(!useBoard)return drawHarbor()
+ frame.drawImage(pieces.RiverBoard,0,0,320,180)
+ if(plain)return
+ actor(197,15,20,26)
+ rect(157,14,2,34,'#151831');rect(158,14,1,34,'#dda367')
+ frame.drawImage(pieces.Magnet,142,43,32,32)
+}
+function syncControls(){
+ el('motion').textContent=motion?'멈추기':'재생'
+ el('pauseScene').textContent=motion?'일시정지':'계속 보기'
+ el('listen').textContent=sound?'소리 끄기':'소리와 함께 처음부터'
+ el('skip').disabled=elapsed>=6||useBoard||previous
+ el('layer').textContent=!useBoard&&!previous?(plain?'제목 보기':'제목 숨기기'):(plain?'조합 보기':'배경만 보기')
+}
+function tick(now){
+ if(!document.hidden&&loaded&&motion){
+  if(last)elapsed+=(now-last)/1000
+  if(sound&&!arrival.paused&&!arrival.ended&&elapsed<6)elapsed=arrival.currentTime
+  const index=frameAt(elapsed)
+  if(index!==position){
+   if(position<sequence.loopStart&&index>=sequence.loopStart)syncControls()
+   position=index
+   let next=[0,0,0,1,1,2,3,4,4,4,5,5,5,5,6,6,6,6,7,7][Math.floor(index*8/20)%20]
+   if(pose!==next){pose=next;highlightPose()}
+   drawScene()
+  }
+ }
+ last=now;requestAnimationFrame(tick)
+}
+function highlightPose(){idleButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===pose)))}
+function pauseSound(){river.pause();arrival.pause()}
+function silence(){sound=false;pauseSound();syncControls()}
+function resumeSound(){
+ if(!sound||!motion||document.hidden)return
+ river.volume=arrival.volume=audio.volume
+ const tracks=[river.play()]
+ if(elapsed<6)tracks.push(arrival.play())
+ Promise.all(tracks).catch(e=>{if(e.name!=='AbortError'){silence();el('sceneCaption').textContent='재생할 수 없어요. 음원 파일과 브라우저 설정을 확인하세요.'}})
+}
+function setScene(board){
+ useBoard=board;hero.classList.toggle('board',board)
+ if(previous||board)silence()
+ el('titleBtn').setAttribute('aria-pressed',String(!board));el('boardBtn').setAttribute('aria-pressed',String(board))
+ el('sceneCaption').textContent=previous?'이전 버전 · 야간 나루터와 사공의 명암, 색과 도트 크기를 비교하세요.':board?'수면 아래 · 인양 칸이 들어갈 공간과 자석의 중심을 확인하세요.':caption
+ syncControls();drawScene()
+}
+function replay(withSound){
+ stop();pauseSound();sound=withSound;motion=true;elapsed=0;last=0;position=-1;selected=-1
+ previous=plain=false;hero.classList.remove('hide');el('before').textContent='이전 버전 보기';el('before').setAttribute('aria-pressed','false')
+ river.currentTime=arrival.currentTime=0;setScene(false);resumeSound()
+}
+function toggleMotion(){
+ motion=!motion;last=0;selected=-1
+ if(motion){position=-1;resumeSound()}else pauseSound()
+ syncControls()
+}
+function singlePose(n){
+ silence();motion=false;elapsed=Math.max(6,elapsed);pose=selected=n;plain=false;hero.classList.remove('hide')
+ if(previous){previous=false;el('before').textContent='이전 버전 보기';el('before').setAttribute('aria-pressed','false')}
+ highlightPose();setScene(useBoard)
+}
+idleButtons.forEach((b,i)=>b.onclick=()=>singlePose(i))
+el('motion').onclick=el('pauseScene').onclick=toggleMotion
+el('resetPose').onclick=()=>singlePose(0)
+el('titleBtn').onclick=()=>setScene(false);el('boardBtn').onclick=()=>setScene(true)
+el('layer').onclick=()=>{plain=!plain;syncControls();drawScene()}
+el('before').onclick=()=>{previous=!previous;el('before').textContent=previous?'새 버전 보기':'이전 버전 보기';el('before').setAttribute('aria-pressed',String(previous));setScene(useBoard)}
+el('listen').onclick=()=>sound?silence():replay(true)
+el('replay').onclick=()=>replay(sound)
+el('skip').onclick=()=>{elapsed=6;arrival.pause();last=0;position=-1;syncControls();drawScene()}
+document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden)pauseSound();else resumeSound()})
+window.sceneReady=Promise.all(['RiverBoard','atlas','Magnet','oldRiverTitle','oldRiverBoard','oldMagnet','oldFerryman','idle'].map(async k=>{
+ let image=new Image();image.src=k==='atlas'?base+'Harbor.png':k==='idle'?root+'Animation/FerrymanIdle.png':k.startsWith('old')?'Previous/'+k.slice(3)+'.png':img(k)
+ await image.decode();pieces[k]=image
+})).then(()=>{loaded=true;last=0;highlightPose();setScene(false);requestAnimationFrame(tick)})
+
+
+let icons=data.Sprites.rows
+for(let [start,end,title] of [[0,2,''],[2,4,'분리된 사공과 자석'],[4,10,'인양 물건과 안개'],[10,17,'장비'],[17,20,'기억'],[20,25,'상태 표시']]){
+el('icons').insertAdjacentHTML('beforeend',(title?'<h3>'+title+'</h3>':'')+'<div class="grid '+(start?'items':'scene')+'">'+icons.slice(start,end).map(v=>'<a href="'+img(v.spriteKey)+'" target="_blank"><img alt="'+v.label+'" src="'+img(v.spriteKey)+'"><strong>'+v.label+'</strong><small class="meta">'+v.spriteKey+'</small></a>').join('')+'</div>')}
+const audio=new Audio();let active=null;audio.volume=.55;el('gain').oninput=e=>arrival.volume=river.volume=audio.volume=e.target.value/100;
+function stop(){active=null;audio.pause();document.querySelectorAll('[data-clip]').forEach(b=>{b.classList.remove('playing');b.querySelector('span').textContent='▶　'+b.dataset.text});el('now').textContent='재생 대기'}
+async function play(o){silence();if(active===o.clipKey)return stop();stop();active=o.clipKey;audio.loop=o.loop;audio.src=root+'Audio/'+o.clipKey+'.wav';el('now').textContent=o.label+' 재생 중';document.querySelectorAll('[data-clip="'+active+'"]').forEach(b=>{b.classList.add('playing');b.querySelector('span').textContent='■　'+o.label});try{await audio.play()}catch(e){if(active===o.clipKey){stop();el('now').textContent='재생 실패 · 파일 경로를 확인하세요'}}}
+el('stop').onclick=()=>{silence();stop()};audio.onended=stop
+for(let o of data.AudioCues.rows.slice().reverse()){let b=document.createElement('button');b.dataset.clip=o.clipKey;b.dataset.text=o.label;b.className=o.loop?'loop':'';b.innerHTML='<span>▶　'+o.label+'</span><small>'+(o.loop?'↻ ':'')+o.durationMs/1000+'s</small>';b.onclick=()=>play(o);el('sounds').append(b)}
+
+for(let n of data.Nights.rows){el('night').insertAdjacentHTML('beforeend','<tr><td>'+n.label+'</td><td>'+n.title+'</td><td>'+n.fare+'냥</td><td>'+n.requestItemIds.map(id=>data.Items.rows.find(v=>v.id===id).name).join(' → ')+'</td></tr>')}
+const labels={RunRules:'주회 규칙',Items:'물건',Equipment:'장비',Nights:'밤과 의뢰',Boards:'연습·구조 배치',Prologue:'서막',Memories:'기억',Endings:'결말',Sprites:'그림 목록',AudioCues:'사운드 목록'}
+for(let [key,name] of Object.entries(labels)){let d=document.createElement('details');d.innerHTML='<summary>'+name+'　·　'+key+'　'+data[key].rows.length+'행</summary><a href="'+root+'Data/'+key+'.json" target="_blank">원본 JSON 열기 ↗</a><pre></pre>';d.querySelector('pre').textContent=JSON.stringify(data[key],null,2);el('tables').append(d)}
+</script></html>

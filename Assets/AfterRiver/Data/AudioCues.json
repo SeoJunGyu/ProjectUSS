@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "id": 1,
+      "clipKey": "Select",
+      "label": "선택",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.8,
+      "durationMs": 140
+    },
+    {
+      "id": 2,
+      "clipKey": "Confirm",
+      "label": "확정",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.8,
+      "durationMs": 480
+    },
+    {
+      "id": 3,
+      "clipKey": "Lower",
+      "label": "자석 내리기",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.65,
+      "durationMs": 800
+    },
+    {
+      "id": 4,
+      "clipKey": "Coin",
+      "label": "엽전",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.7,
+      "durationMs": 800
+    },
+    {
+      "id": 5,
+      "clipKey": "Bell",
+      "label": "방울",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.69,
+      "durationMs": 1800
+    },
+    {
+      "id": 6,
+      "clipKey": "Hairpin",
+      "label": "금비녀",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.6,
+      "durationMs": 800
+    },
+    {
+      "id": 7,
+      "clipKey": "Anchor",
+      "label": "닻",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.65,
+      "durationMs": 800
+    },
+    {
+      "id": 8,
+      "clipKey": "Attach",
+      "label": "연쇄 흡착",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.62,
+      "durationMs": 800
+    },
+    {
+      "id": 9,
+      "clipKey": "Snap",
+      "label": "줄 끊김",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.8,
+      "durationMs": 800
+    },
+    {
+      "id": 10,
+      "clipKey": "Warning",
+      "label": "과적 경고",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.7,
+      "durationMs": 680
+    },
+    {
+      "id": 11,
+      "clipKey": "Bank",
+      "label": "계량대 입금",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.7,
+      "durationMs": 970
+    },
+    {
+      "id": 12,
+      "clipKey": "Equip",
+      "label": "장비 장착",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.7,
+      "durationMs": 850
+    },
+    {
+      "id": 13,
+      "clipKey": "Quest",
+      "label": "유품 수집",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.72,
+      "durationMs": 950
+    },
+    {
+      "id": 14,
+      "clipKey": "Horn",
+      "label": "뱃고동",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.66,
+      "durationMs": 2600
+    },
+    {
+      "id": 15,
+      "clipKey": "Memory",
+      "label": "기억 해금",
+      "bus": "SFX",
+      "loop": false,
+      "volume": 0.85,
+      "durationMs": 3200
+    },
+    {
+      "id": 16,
+      "clipKey": "RiverLoop",
+      "label": "나루터 물결",
+      "bus": "Ambient",
+      "loop": true,
+      "volume": 0.55,
+      "durationMs": 32000
+    },
+    {
+      "id": 17,
+      "clipKey": "LanternsLoop",
+      "label": "등불 아래",
+      "bus": "BGM",
+      "loop": true,
+      "volume": 0.62,
+      "durationMs": 32000
+    }
+  ]
+}

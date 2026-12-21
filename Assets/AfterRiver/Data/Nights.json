@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "id": 1,
+      "label": "첫째 밤",
+      "fare": 290,
+      "title": "쇳소리 두 번",
+      "dialogue": "엽전 두 개를 한꺼번에 건져 봐. 양옆이 붙으면 배율이 올라간다.",
+      "tip": "엽전 묶음을 고르고 내려가기. 손잡이를 감으면 장부에 입금된다.",
+      "requestItemIds": [
+        1,
+        2,
+        3
+      ],
+      "hasWorkshop": true
+    },
+    {
+      "id": 2,
+      "label": "둘째 밤",
+      "fare": 370,
+      "title": "물속의 무전",
+      "dialogue": "물 위에는 나뿐인데, 무전기에서 네 목소리가 들려.",
+      "tip": "안개는 두 배로 팔린다. 먼저 과적 확률을 보고 감을지 결정하자.",
+      "requestItemIds": [
+        2,
+        1,
+        4
+      ],
+      "hasWorkshop": true
+    },
+    {
+      "id": 3,
+      "label": "셋째 밤",
+      "fare": 455,
+      "title": "젖은 장부",
+      "dialogue": "네 서명이 저 아래까지 이어져. 뒤에 탄 사람들은 누구였을까?",
+      "tip": "다음 층을 보고 가벼운 물건을 먼저 집어 연쇄할 여유를 남기자.",
+      "requestItemIds": [
+        3,
+        4,
+        2
+      ],
+      "hasWorkshop": true
+    },
+    {
+      "id": 4,
+      "label": "넷째 밤",
+      "fare": 540,
+      "title": "끊어진 매듭",
+      "dialogue": "줄이 닳아 끊어진 게 아니야. 누군가 칼을 썼어.",
+      "tip": "장비 목록과 배율을 확인하자. 매듭은 밤마다 한 번만 버틴다.",
+      "requestItemIds": [
+        1,
+        3,
+        2
+      ],
+      "hasWorkshop": true
+    },
+    {
+      "id": 5,
+      "label": "다섯째 밤",
+      "fare": 630,
+      "title": "마지막 뱃고동",
+      "dialogue": "이 배에 타면 돌아간다. 그때는 네가 먼저 올라탔지.",
+      "tip": "마지막 뱃삯을 모아 사공에게 간다. 정산을 끝내면 기억을 확인하자.",
+      "requestItemIds": [
+        4,
+        2,
+        1
+      ],
+      "hasWorkshop": false
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "id": 1,
+      "spriteKey": "RiverTitle",
+      "label": "타이틀 나루터",
+      "category": "Scene",
+      "pixelArt": true
+    },
+    {
+      "id": 2,
+      "spriteKey": "RiverBoard",
+      "label": "인양 수면",
+      "category": "Scene",
+      "pixelArt": true
+    },
+    {
+      "id": 3,
+      "spriteKey": "Ferryman",
+      "label": "사공",
+      "category": "Scene",
+      "pixelArt": true
+    },
+    {
+      "id": 4,
+      "spriteKey": "Magnet",
+      "label": "자석",
+      "category": "Scene",
+      "pixelArt": true
+    },
+    {
+      "id": 5,
+      "spriteKey": "Mist",
+      "label": "안개",
+      "category": "Item",
+      "pixelArt": true
+    },
+    {
+      "id": 6,
+      "spriteKey": "Coin",
+      "label": "엽전",
+      "category": "Item",
+      "pixelArt": true
+    },
+    {
+      "id": 7,
+      "spriteKey": "Bell",
+      "label": "방울",
+      "category": "Item",
+      "pixelArt": true
+    },
+    {
+      "id": 8,
+      "spriteKey": "Hairpin",
+      "label": "금비녀",
+      "category": "Item",
+      "pixelArt": true
+    },
+    {
+      "id": 9,
+      "spriteKey": "Anchor",
+      "label": "닻",
+      "category": "Item",
+      "pixelArt": true
+    },
+    {
+      "id": 10,
+      "spriteKey": "Lifeline",
+      "label": "구명줄",
+      "category": "Item",
+      "pixelArt": true
+    },
+    {
+      "id": 11,
+      "spriteKey": "SteelCable",
+      "label": "꼬임 강선",
+      "category": "Equipment",
+      "pixelArt": true
+    },
+    {
+      "id": 12,
+      "spriteKey": "TwinMagnet",
+      "label": "쌍극 자석",
+      "category": "Equipment",
+      "pixelArt": true
+    },
+    {
+      "id": 13,
+      "spriteKey": "BrassPlate",
+      "label": "놋쇠 도금",
+      "category": "Equipment",
+      "pixelArt": true
+    },
+    {
+      "id": 14,
+      "spriteKey": "GhostHand",
+      "label": "물귀신 손",
+      "category": "Equipment",
+      "pixelArt": true
+    },
+    {
+      "id": 15,
+      "spriteKey": "Lantern",
+      "label": "야광 등불",
+      "category": "Equipment",
+      "pixelArt": true
+    },
+    {
+      "id": 16,
+      "spriteKey": "AnchorForge",
+      "label": "닻갈이",
+      "category": "Equipment",
+      "pixelArt": true
+    },
+    {
+      "id": 17,
+      "spriteKey": "SafetyKnot",
+      "label": "안전 매듭",
+      "category": "Equipment",
+      "pixelArt": true
+    },
+    {
+      "id": 18,
+      "spriteKey": "Radio",
+      "label": "무전기",
+      "category": "Memory",
+      "pixelArt": true
+    },
+    {
+      "id": 19,
+      "spriteKey": "Ledger",
+      "label": "승선 명부",
+      "category": "Memory",
+      "pixelArt": true
+    },
+    {
+      "id": 20,
+      "spriteKey": "CutRope",
+      "label": "절단된 밧줄",
+      "category": "Memory",
+      "pixelArt": true
+    },
+    {
+      "id": 21,
+      "spriteKey": "NameTag",
+      "label": "이름표",
+      "category": "UI",
+      "pixelArt": true
+    },
+    {
+      "id": 22,
+      "spriteKey": "Warning",
+      "label": "과적 경고",
+      "category": "UI",
+      "pixelArt": true
+    },
+    {
+      "id": 23,
+      "spriteKey": "Check",
+      "label": "완료",
+      "category": "UI",
+      "pixelArt": true
+    },
+    {
+      "id": 24,
+      "spriteKey": "Pause",
+      "label": "일시정지",
+      "category": "UI",
+      "pixelArt": true
+    },
+    {
+      "id": 25,
+      "spriteKey": "Save",
+      "label": "저장",
+      "category": "UI",
+      "pixelArt": true
+    }
+  ]
+}

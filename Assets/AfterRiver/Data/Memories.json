@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "id": 1,
+      "name": "무전기",
+      "line": "“거기, 움직이지 마. 내가 데리러 갈게.” 물에 빠진 나에게 말을 건 목소리도 내 것이었다.",
+      "reward": "다음 판 첫 장비 후보 미리 보기",
+      "unlockKey": "FirstOffer",
+      "iconKey": "Radio",
+      "soundKey": "Memory"
+    },
+    {
+      "id": 2,
+      "name": "승선 명부",
+      "line": "내 이름 아래로 수십 명의 이름이 남아 있다. 귀환 도장은 내 이름에만 찍혀 있다.",
+      "reward": "다음 판 장비 후보 하나 제외",
+      "unlockKey": "ExcludeOne",
+      "iconKey": "Ledger",
+      "soundKey": "Memory"
+    },
+    {
+      "id": 3,
+      "name": "절단된 밧줄",
+      "line": "배를 가볍게 하려고 뒤에 묶인 배의 줄을 끊었다. 칼을 쥔 사람은 나였다.",
+      "reward": "다음 완주에서 구조 인양 해금",
+      "unlockKey": "Rescue",
+      "iconKey": "CutRope",
+      "soundKey": "Memory"
+    }
+  ]
+}

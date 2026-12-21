@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "id": 1,
+      "name": "꼬임 강선",
+      "description": "허용 무게 +1. 네 번까지 중첩한다.",
+      "iconKey": "SteelCable",
+      "effect": "CapacityAdd",
+      "value": 1,
+      "secondaryValue": 0,
+      "resetScope": "Run",
+      "maxStacks": 4
+    },
+    {
+      "id": 2,
+      "name": "쌍극 자석",
+      "description": "추가로 붙은 물건마다 배율 +0.5.",
+      "iconKey": "TwinMagnet",
+      "effect": "BonusHalfStepsAdd",
+      "value": 1,
+      "secondaryValue": 0,
+      "resetScope": "Run",
+      "maxStacks": 1
+    },
+    {
+      "id": 3,
+      "name": "놋쇠 도금",
+      "description": "엽전 한 개의 값을 8냥에서 14냥으로 올린다.",
+      "iconKey": "BrassPlate",
+      "effect": "CoinPriceSet",
+      "value": 14,
+      "secondaryValue": 0,
+      "resetScope": "Run",
+      "maxStacks": 1
+    },
+    {
+      "id": 4,
+      "name": "물귀신 손",
+      "description": "처음 건진 안개 물건의 무게를 2 줄인다.",
+      "iconKey": "GhostHand",
+      "effect": "FirstMistMassReduce",
+      "value": 2,
+      "secondaryValue": 0,
+      "resetScope": "Attempt",
+      "maxStacks": 1
+    },
+    {
+      "id": 5,
+      "name": "야광 등불",
+      "description": "안개 물건의 값이 3배가 된다.",
+      "iconKey": "Lantern",
+      "effect": "MistMultiplierSet",
+      "value": 3,
+      "secondaryValue": 0,
+      "resetScope": "Run",
+      "maxStacks": 1
+    },
+    {
+      "id": 6,
+      "name": "닻갈이",
+      "description": "닻의 무게는 2, 가치는 30냥이 된다.",
+      "iconKey": "AnchorForge",
+      "effect": "AnchorMassAndPriceSet",
+      "value": 2,
+      "secondaryValue": 30,
+      "resetScope": "Run",
+      "maxStacks": 1
+    },
+    {
+      "id": 7,
+      "name": "안전 매듭",
+      "description": "밤마다 첫 과적 직전의 짐을 지켜 준다.",
+      "iconKey": "SafetyKnot",
+      "effect": "PreventOverload",
+      "value": 1,
+      "secondaryValue": 0,
+      "resetScope": "Night",
+      "maxStacks": 1
+    }
+  ]
+}

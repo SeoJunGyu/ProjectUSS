@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "id": 1,
+      "nightCount": 5,
+      "attemptsPerNight": 4,
+      "columns": 3,
+      "depth": 6,
+      "baseCapacity": 7,
+      "bonusHalfSteps": 1,
+      "mistPriceMultiplier": 2,
+      "mistCounts": [
+        0,
+        0,
+        1,
+        2,
+        2,
+        2
+      ],
+      "equipmentSlots": 4,
+      "offerCount": 3,
+      "rerollCost": 50,
+      "rerollsPerNight": 1,
+      "warningMargin": 2,
+      "assistUntilClears": 1,
+      "maxMemoriesPerRun": 1,
+      "chainIntervalSeconds": 0.08
+    }
+  ]
+}

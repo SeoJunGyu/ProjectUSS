@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "id": 1,
+      "key": "Alone",
+      "name": "마지막 승객",
+      "line": "나는 배에 탔다. 물살에 뒤집힌 장부의 마지막 장에\n내 서명이 한 줄 더 늘어났다.",
+      "minMemoriesAtDeparture": 0
+    },
+    {
+      "id": 2,
+      "key": "All",
+      "name": "빈 장부",
+      "line": "다들 배에 올랐다. 사공이 내 이름을 지웠다.\n돌아보니, 강 건너 인양소의 등불도 꺼져 있었다.",
+      "minMemoriesAtDeparture": 3
+    },
+    {
+      "id": 3,
+      "key": "Lost",
+      "name": "다시 첫날",
+      "line": "구명줄에 손이 닿기 전에 배가 떠났다.\n다시 첫날이다. 이번에는 누구를 기다리는지 안다.",
+      "minMemoriesAtDeparture": 3
+    }
+  ]
+}

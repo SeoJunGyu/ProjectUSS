@@ -142,6 +142,101 @@ namespace AfterRiver.Tests
             }
         }
 
+        [TestCase(0, 500, 0, 36)]
+        [TestCase(35, 500, 0, 1)]
+        [TestCase(36, 17, 0, 0)]
+        [TestCase(37, 17, 1, 0)]
+        [TestCase(60, 17, 24, 0)]
+        [TestCase(86, 0, 50, 0)]
+        public void OnlyTodaysEarningsCanPayQuota(int earned, int wallet, int income, int missing)
+        {
+            shift.earnings = earned;
+            shift.wallet = wallet;
+            shift.actionId = earned == 0 ? 0 : 4;
+            shift.delivered = earned == 0 ? 0 : 16;
+            var review = shift.NextReport(ReportCommand.Open);
+            Assert.AreEqual(income, review.NetIncome);
+            Assert.AreEqual(missing, review.Shortfall);
+            Assert.AreEqual(wallet, review.wallet);
+            Assert.AreEqual(JsonUtility.ToJson(shift), JsonUtility.ToJson(review.NextReport(ReportCommand.Cancel)));
+            Assert.IsNull(rules.Resolve(review, default));
+            var paid = review.NextReport(ReportCommand.Pay);
+            if (missing > 0)
+            {
+                Assert.IsNull(paid);
+                var executed = review.NextReport(ReportCommand.Surrender);
+                Assert.IsTrue(executed.IsExecuted);
+                Assert.AreEqual(wallet, executed.wallet);
+                Assert.IsNull(executed.NextReport(ReportCommand.Cancel));
+                return;
+            }
+            Assert.IsNull(review.NextReport(ReportCommand.Surrender));
+            Assert.AreEqual(wallet + income, paid.wallet);
+            Assert.AreEqual(wallet, paid.OpeningBalance);
+            Assert.IsNull(paid.NextReport(ReportCommand.Pay));
+            Assert.IsNull(paid.NextReport(ReportCommand.Open));
+        }
+
+        [TestCase(23, ReportStage.Review)]
+        [TestCase(22, ReportStage.Executed)]
+        public void FinalHaulCountsBeforeVerdict(int before, ReportStage stage)
+        {
+            shift.earnings = before;
+            shift.delivered = 8;
+            shift.actionId = 4;
+            rules.Sweep(164, 152, 572, 152);
+            var next = rules.Resolve(shift, rules.Preview(shift, System.Array.Empty<int>()));
+            Assert.AreEqual(stage, next.report);
+            Assert.AreEqual(before + 13, next.earnings);
+            Assert.IsTrue(next.IsValid());
+            Assert.IsNull(rules.Resolve(next, default));
+        }
+
+        [Test]
+        public void RestoreOldSaveAndSettleExactlyOnce()
+        {
+            var directory = Path.Combine(Application.temporaryCachePath, System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(directory);
+                shift.actionId = 4;
+                shift.earnings = 60;
+                shift.delivered = 16;
+                var old = new PlayerProfile { version = 5, sequence = 21, savedUtc = System.DateTime.UtcNow.ToString("O"),
+                    shifts = new[] { shift }, firstHaulComplete = true };
+                var json = JsonUtility.ToJson(old, true).Replace("\r\n", "\n")
+                    .Replace(",\n            \"wallet\": 0,\n            \"report\": 0", "");
+                Assert.IsFalse(json.Contains("wallet"));
+                File.WriteAllText(Path.Combine(directory, "slot.json"), json);
+                var service = new SaveService(directory);
+                Assert.IsTrue(service.LoadProfile(), service.Error);
+                Assert.IsTrue(service.TryReport(ReportCommand.Open, 21));
+                var reopened = new SaveService(directory);
+                Assert.IsTrue(reopened.LoadProfile(), reopened.Error);
+                Assert.AreEqual(ReportStage.Review, reopened.Current.shifts[0].report);
+                Assert.IsFalse(reopened.TryReport(ReportCommand.Pay, 21));
+                string busy = Path.Combine(directory, "slot.tmp");
+                File.WriteAllText(busy, "busy");
+                Assert.IsFalse(reopened.TryReport(ReportCommand.Pay, 22));
+                Assert.AreEqual(0, reopened.Current.shifts[0].wallet);
+                File.Delete(busy);
+                Assert.IsTrue(reopened.TryReport(ReportCommand.Pay, 22));
+                Assert.IsFalse(service.TryReport(ReportCommand.Pay, 22));
+                var final = new SaveService(directory);
+                Assert.IsTrue(final.LoadProfile(), final.Error);
+                Assert.IsFalse(final.TryReport(ReportCommand.Pay, 23));
+                rules.Sweep(164, 152, 572, 152);
+                Assert.IsFalse(rules.TryCommit(shift, rules.Preview(shift, System.Array.Empty<int>()), final));
+                Assert.AreEqual(24, final.Current.shifts[0].wallet);
+                Assert.AreEqual(4, final.Current.shifts[0].actionId);
+                Assert.AreEqual(ReportStage.Settled, final.Current.shifts[0].report);
+            }
+            finally
+            {
+                if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            }
+        }
+
         [Test]
         public void FirstDayTeachesOrderAndPair()
         {

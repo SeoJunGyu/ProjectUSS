@@ -9,7 +9,7 @@ namespace AfterRiver.Presentation
 {
     public sealed partial class ShiftController : MonoBehaviour
     {
-        private enum Step { Crossing, Order, Landing, Ready, Drawing, Paying, Popup, Returning }
+        private enum Step { Crossing, Order, Landing, Ready, Drawing, Paying, Popup, Paused, Report, Returning }
         private Step step;
         private Action returnToTitle, hideTitle;
         private GamePreferences Pref => service.Current.settings;
@@ -67,7 +67,10 @@ namespace AfterRiver.Presentation
             preview = false;
             charms = Array.Empty<int>();
             lastResult = "";
-            hasOrder = IsFirstHaul;
+            hasOrder = IsFirstHaul && state.report == ReportStage.River;
+            pausePanel.SetActive(false);
+            ledger.gameObject.SetActive(false);
+            reportRevision = save.Current.sequence;
             step = Step.Crossing;
             timer = 0;
             layer.alpha = 1;
@@ -95,7 +98,8 @@ namespace AfterRiver.Presentation
 
         private void Exit()
         {
-            if (step != Step.Ready && step != Step.Order) return;
+            if (step != Step.Ready && step != Step.Order && step != Step.Paused && step != Step.Report) return;
+            writing.Stop();
             step = Step.Returning;
             layer.interactable = false;
             timer = 0;
@@ -144,6 +148,16 @@ namespace AfterRiver.Presentation
                     AdvanceStory();
                 return;
             }
+            if (step == Step.Paused)
+            {
+                if (back) ResumeRiver();
+                return;
+            }
+            if (step == Step.Report)
+            {
+                UpdateReport(dt, back, keys != null && keys.spaceKey.wasPressedThisFrame);
+                return;
+            }
             if (step == Step.Popup)
             {
                 if (back || help) ClosePopup();
@@ -171,7 +185,7 @@ namespace AfterRiver.Presentation
             }
             if (step == Step.Ready)
             {
-                if (back) { Exit(); return; }
+                if (back) { PauseRiver(); return; }
                 if (help) { ShowPopup(2); return; }
                 if (keys != null && Pref.numberKeys)
                 {
@@ -325,6 +339,7 @@ namespace AfterRiver.Presentation
         private void ShowPayment(ShiftProgress next, Haul committed)
         {
             state = next;
+            reportRevision = service.Current.sequence;
             result = committed;
             firstFocus.gameObject.SetActive(false);
             example.gameObject.SetActive(false);
@@ -342,6 +357,7 @@ namespace AfterRiver.Presentation
 
         private void ShowBoard()
         {
+            reportButton.gameObject.SetActive(!preview);
             bool guided = IsFirstHaul;
             firstFocus.gameObject.SetActive(guided);
             nextSoul.enabled = guided;
@@ -399,9 +415,10 @@ namespace AfterRiver.Presentation
                 }
             }
             count.text = "인계 " + state.delivered + "명    ·    물품 " + charms.Length + " / " + ShiftProgress.SlotsForDay(day);
-            subtotal.text = state.actionId == 0 ? "호리병   0 / 4" : lastResult.Length > 0 ? lastFormula : "저장된 강가";
+            subtotal.text = state.actionId == 0 ? "호리병   0 / 4" : lastResult.Length > 0 ? lastFormula : $"남은 인양 {state.Remaining}회";
             CheckVerdict();
-            details.text = state.earnings >= goal ? "오늘 할당 달성" : "할당까지 " + (goal - state.earnings) + "닢";
+            details.text = state.earnings >= goal ? "할당 달성   ·   순수입 +" + (state.earnings - goal) + "닢" :
+                "할당까지 " + (goal - state.earnings) + "닢";
             ShowHint();
         }
 
@@ -412,7 +429,13 @@ namespace AfterRiver.Presentation
                 guide.text = "연쇄 비교 전용   ·   왼쪽 위 초승달 넷을 쓸어 품삯을 비교하세요";
                 return;
             }
-            guide.text = state.actionId == 5 ? "첫날 인양을 마쳤습니다   ·   타이틀에서 근무 장부를 확인하세요" :
+            if (!preview && state.Shortfall == 0)
+            {
+                guide.text = state.Remaining == 0 ? "인양을 마쳤습니다. 위쪽의 업무 보고를 눌러 납부하세요." :
+                    $"할당 달성   ·   남은 {state.Remaining}회로 번 품삯은 모두 내 몫입니다. 지금 업무 보고를 해도 됩니다.";
+                return;
+            }
+            guide.text = state.actionId == 5 ? "인양을 마쳤습니다" :
                 lastResult.Length > 0 ? lastResult : IsFirstHaul ? FirstHint : "영혼 위를 드래그하세요.  한 번에 네 명까지 담습니다.";
         }
 
@@ -446,7 +469,7 @@ namespace AfterRiver.Presentation
             popupBody.text = mode == 3 ? "같은 첫 줄을 쓸어 담으며 품삯과 소리를 비교하세요.\n본편의 영혼, 인양 횟수, 명전은 변하지 않습니다.\n[본편 복귀]를 누르면 원래 강가로 돌아갑니다." :
                 mode == 2 ? "마우스 왼쪽 버튼으로 영혼을 쓸고 놓으세요. 한 병에 최대 네 명까지 담습니다.\n다른 무늬도 함께 담을 수 있습니다. 첫날은 초승달만 나오며 둘째 날 마름모가 열립니다.\n" +
                 (IsFirstHaul ? "첫 인양은 왼쪽 위 네 명을 오른쪽으로 이으세요. 틀려도 기회는 줄지 않습니다." :
-                    "달토끼를 먼저 담으면 1닢이 추가됩니다. 하루 다섯 번, 손을 놓으면 저장됩니다.") + "\n\nEsc로 드래그 취소 또는 타이틀 복귀   ·   F1 도움말\n" +
+                    "달토끼를 먼저 담으면 1닢이 추가됩니다. 하루 다섯 번, 손을 놓으면 저장됩니다.") + "\n\n업무 보고 시 오늘 품삯에서 36닢을 냅니다. 미달 보고는 참수로 이어집니다.\nEsc로 드래그 취소 또는 일시정지   ·   F1 도움말\n" +
                 (Pref.numberKeys ? "1~3 무늬별 도감   ·   " : "") + (Pref.rightClickRecover ? "우클릭 취소   ·   " : "") + "Space 연출 넘기기" : "";
             for (int i = 0; i < 12; i++)
             {

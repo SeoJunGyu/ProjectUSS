@@ -160,16 +160,19 @@ namespace AfterRiver.Presentation
             Box(transform, "Track", 407, 61, 262, 5, new Color32(35, 70, 79, 255));
             fill = Box(transform, "Progress", 276, 61, 262, 5, Mint).rectTransform;
             fill.pivot = new Vector2(0, .5f);
-            attempt = Label(transform, "Attempts", "남은 인양", 626, 46, 116, 17, quiet);
+            attempt = Label(transform, "Attempts", "남은 인양", 600, 46, 106, 17, quiet);
             for (int i = 0; i < 5; i++)
-                dots[i] = Label(transform, "Chance", "◆", 700 + i * 23, 46, 23, 17, Gold);
-            ButtonAt(transform, "ShiftBook", "도감", 868, 46, 86, () => ShowPopup(1));
-            ButtonAt(transform, "ShiftHelp", "도움말", 968, 46, 98, () => ShowPopup(2));
-            ButtonAt(transform, "ShiftTitle", "타이틀", 1188, 46, 105, Exit);
+                dots[i] = Label(transform, "Chance", "◆", 664 + i * 23, 46, 23, 17, Gold);
+            ButtonAt(transform, "ShiftBook", "도감", 809, 46, 62, () => ShowPopup(1));
+            ButtonAt(transform, "ShiftHelp", "도움말", 889, 46, 82, () => ShowPopup(2));
 #if UNITY_EDITOR || DEBUG || UNITY_INCLUDE_INSTRUMENTATION
             if (Application.isEditor || Debug.isDebugBuild)
-                ButtonAt(transform, "ShiftTest", "연쇄 비교", 1076, 46, 104, () => ShowPopup(3));
+                ButtonAt(transform, "ShiftTest", "연쇄 비교", 988, 46, 100, () => ShowPopup(3));
 #endif
+            var reportLabel = ButtonAt(transform, "ShiftReport", "업무 보고", 1096, 46, 100, OpenReport);
+            reportLabel.color = Gold;
+            reportButton = reportLabel.transform.parent;
+            ButtonAt(transform, "ShiftPause", "일시정지", 1201, 46, 94, PauseRiver);
             var field = Place(transform, "강가", 640, 360, 1280, 720);
             for (int i = 0; i < waves.Length; i++)
             {
@@ -239,6 +242,7 @@ namespace AfterRiver.Presentation
             stamp.enabled = false;
             BuildFeedback();
             BuildPopup();
+            BuildLedger();
             BuildVerdict();
             BuildStory();
             BuildCurtain();

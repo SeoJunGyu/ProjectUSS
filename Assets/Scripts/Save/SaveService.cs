@@ -103,6 +103,13 @@ namespace AfterRiver.Saves
             return Commit(Current.settings, Current.progress, new[] { shift.Copy() });
         }
 
+        public bool TryReport(ReportCommand command, long expectedSequence)
+        {
+            if (!loaded || IsReadOnly || !Current.HasShift || Current.sequence != expectedSequence) return false;
+            var next = Current.shifts[0].NextReport(command);
+            return next != null && SaveShift(next);
+        }
+
         public bool RestartTutorial(ShiftProgress firstDay)
         {
             if ((!loaded && !LoadProfile()) || IsReadOnly || firstDay == null || !firstDay.IsValid() ||
@@ -223,6 +230,9 @@ namespace AfterRiver.Saves
 
             // 구 버전의 네 번째 탭은 화면 탭으로 연결하되 파일 검증은 원본 값으로 한다.
             string expected = JsonUtility.ToJson(profile, true).Replace("\r\n", "\n");
+            // 이전 저장 본문의 엄격한 검사를 유지하고, 새 필드만 기본값으로 읽는다.
+            if (profile.version < 6 && !content.Contains("\"wallet\"") && !content.Contains("\"report\""))
+                expected = expected.Replace(",\n            \"wallet\": 0,\n            \"report\": 0", "");
             if (profile.version < 5 && !content.Contains("\"firstHaulComplete\""))
             {
                 expected = expected.Replace(",\n    \"firstHaulComplete\": false", "");

@@ -269,8 +269,15 @@ namespace AfterRiver.Harvest
         // 드래그 한 번을 하나의 명령으로 처리한다. 저장이 실패하면 이전 판을 유지한다.
         public bool TryCommit(ShiftProgress before, Haul haul, SaveService save)
         {
-            if (save != null && !save.Current.firstHaulComplete && before.actionId == 0 && !FinishedFirstRoute)
-                return false;
+            if (save != null)
+            {
+                if (!save.Current.firstHaulComplete && before.actionId == 0 && !FinishedFirstRoute) return false;
+                if (save.Current.HasShift)
+                {
+                    var saved = save.Current.shifts[0];
+                    if (!saved.CanHaul || saved.actionId != before.actionId || saved.day != before.day) return false;
+                }
+            }
 
             var next = Resolve(before, haul);
             if (next == null || (save != null && !save.SaveShift(next))) return false;
@@ -280,11 +287,14 @@ namespace AfterRiver.Harvest
 
         public ShiftProgress Resolve(ShiftProgress before, Haul haul)
         {
-            if (Count == 0 || before.actionId >= ShiftProgress.DailyAttempts) return null;
+            if (Count == 0 || !before.CanHaul) return null;
             var next = before.Copy();
             next.earnings += haul.Pay;
             next.delivered += Count;
             next.actionId++;
+            // 마지막 인양까지 합산한 결과를 보고 대기 상태와 한 번에 저장한다.
+            if (next.day == 1 && next.Remaining == 0)
+                next.report = next.Shortfall == 0 ? ReportStage.Review : ReportStage.Executed;
             for (int i = 0; i < Count; i++) next.souls[hand[i]] = Draw(next);
             return next;
         }

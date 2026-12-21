@@ -60,6 +60,7 @@ namespace AfterRiver.Tests
             yield return Capture("Receipt");
             Check(Read("Receipt").Contains("할당 달성"), "Quota feedback");
             Check(Read("ShiftPay").Contains("36 / 36"), "Exact daily target");
+            yield return Click("ShiftPause");
             yield return Click("ShiftTitle");
             yield return new WaitForSecondsRealtime(2);
             yield return CheckPeak(samples, "Return song", true);
@@ -95,6 +96,7 @@ namespace AfterRiver.Tests
             yield return new WaitForSecondsRealtime(1.35f);
             Check(Read("ShiftPay").Contains("12 / 36") && GameObject.Find("FirstHaulFocus") == null,
                 "Cancel preserves previous free play");
+            yield return Click("ShiftPause");
             yield return Click("ShiftTitle");
             yield return new WaitForSecondsRealtime(.75f);
             yield return Click("Depart");
@@ -114,9 +116,93 @@ namespace AfterRiver.Tests
             yield return Press(Key.Space);
             Check(Read("ShiftPay").Contains("13 / 36") && GameObject.Find("FirstHaulFocus") == null,
                 "Tutorial can be completed again");
+            yield return Click("ShiftPause");
             yield return Click("ShiftTitle");
             yield return new WaitForSecondsRealtime(.75f);
             yield return CheckFreeStart();
+        }
+
+        private IEnumerator CheckReport(string stage)
+        {
+            yield return Click("Continue");
+            yield return new WaitForSecondsRealtime(1.4f);
+            if (stage == "reportStamp")
+            {
+                Check(Read("TodayGross") == "60닢" && Read("NetPay") == "+24닢", "Reopen review");
+                yield return Click("ConfirmReport");
+                yield return new WaitForSecondsRealtime(.47f);
+                Check(GameObject.Find("PaidSeal") != null && GameObject.Find("ConfirmReport") == null, "Stamp");
+                yield return Capture("Stamp");
+                yield break;
+            }
+            if (stage == "reportRestore")
+            {
+                Check(Read("ReportHeading") == "정산 완료" && Read("ClosingWallet") == "24닢", "Recover credit");
+                Check(GameObject.Find("ConfirmReport") == null && Read("ReportStats").Contains("인양 5회"), "No double pay");
+                yield return Capture("Settled");
+                yield return Click("ReportTitle");
+                yield return new WaitForSecondsRealtime(.75f);
+                yield return Click("Ledger");
+                Check(Read("Message").Contains("보유 24닢"), "Title ledger");
+                yield return Capture("LedgerAfter");
+                yield break;
+            }
+            if (stage == "report35")
+            {
+                yield return Capture("LateRiver");
+                yield return Press(Key.Escape);
+                yield return Capture("Paused");
+                yield return MoveBottle(164, true);
+                yield return MoveBottle(572, false);
+                Check(Read("ShiftPay").Contains("35 / 36"), "Paused river");
+                yield return Click("ResumeRiver");
+                yield return Click("ShiftBook");
+                yield return Click("Dismiss");
+                yield return Click("ShiftHelp");
+                yield return Capture("Help");
+                yield return Press(Key.Escape);
+            }
+            yield return Click("ShiftReport");
+            yield return new WaitForSecondsRealtime(.45f);
+            if (stage == "report60")
+            {
+                Check(Read("TodayGross") == "60닢" && Read("QuotaDue") == "-36닢", "60 less 36");
+                Check(Read("NetPay") == "+24닢" && Read("ClosingWallet") == "24닢", "Projected wallet");
+                yield return Capture("Review");
+                yield break;
+            }
+            if (stage == "report36")
+            {
+                Check(Read("ReportStatus").Contains("2회") && Read("NetPay") == "+0닢", "Two chances");
+                yield return Capture("Exact");
+                yield return Click("ConfirmReport");
+                yield return new WaitForSecondsRealtime(1.35f);
+                Check(Read("ClosingWallet") == "0닢" && Read("ReportHeading") == "정산 완료", "Exact payment");
+                yield break;
+            }
+            Check(Read("ReportStatus").Contains("1닢 부족"), "Warning");
+            if (stage == "reportFail")
+            {
+                yield return Click("ConfirmReport");
+                Check(Read("SentenceHeading") == "참수", "Early execution");
+                yield return Click("LeaveVerdict");
+                yield return new WaitForSecondsRealtime(.8f);
+                Check(!GameObject.Find("Continue").GetComponent<TitleButton>().interactable, "Cannot revive");
+                yield break;
+            }
+            yield return Capture("Shortfall");
+            yield return Click("CancelReport");
+            Check(Read("ShiftPay").Contains("35 / 36"), "Cancel keeps pay");
+            yield return MoveBottle(164, true);
+            yield return MoveBottle(572, false);
+            yield return Press(Key.Space);
+            yield return new WaitForSecondsRealtime(.38f);
+            Check(Read("ReportStats").Contains("인양 5회") && Read("ReportStatus").Contains("마지막"), "Final haul");
+            yield return Capture("FinalHaul");
+            yield return Click("ConfirmReport");
+            yield return new WaitForSecondsRealtime(1.35f);
+            Check(Read("ClosingWallet") == "12닢" && Read("ReportHeading") == "정산 완료", "Full stamp");
+            yield return Capture("Paid");
         }
 
         private IEnumerator CheckShift(string stage)
@@ -125,6 +211,13 @@ namespace AfterRiver.Tests
             yield return new WaitForSecondsRealtime(.55f);
             bool resume = stage == "resume";
             bool quiet = stage == "quiet";
+            if (stage.StartsWith("report"))
+            {
+                yield return CheckReport(stage);
+                Debug.Log("[Shift] " + stage + " failures=" + failures);
+                Application.Quit(failures == 0 ? 0 : 1);
+                yield break;
+            }
             if (stage == "reset")
             {
                 yield return CheckTutorialReset();
@@ -203,7 +296,10 @@ namespace AfterRiver.Tests
                 string pay = Read("ShiftPay");
                 yield return MoveBottle(164, true);
                 yield return MoveBottle(572, false);
+                yield return new WaitForSecondsRealtime(.3f);
                 yield return Capture("EndOfShift");
+                Check(GameObject.Find("DayReport") != null, "Automatic report");
+                yield return Click("CancelReport");
                 Check(pay == Read("ShiftPay") && Read("SoulCount").Contains("20명"), "Five hauls");
             }
             else
@@ -324,6 +420,7 @@ namespace AfterRiver.Tests
                 yield return MoveBottle(572, false);
                 Check(Read("ShiftPay").Contains("13 / 36"), "Cancel after returning");
             }
+            yield return Click("ShiftPause");
             yield return Click("ShiftTitle");
             yield return new WaitForSecondsRealtime(.65f);
             yield return Capture("Return");

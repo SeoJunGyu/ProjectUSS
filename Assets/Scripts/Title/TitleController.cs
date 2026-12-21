@@ -237,7 +237,8 @@ namespace AfterRiver.Presentation
                 {
                     TitleAction.Depart => CanReplayTutorial ? "바로 시작하거나 튜토리얼부터 다시 배울 수 있습니다." :
                         "강림에게 첫 임무를 받고 영혼을 쓸어 담으세요.",
-                    TitleAction.Continue => "마지막으로 저장한 지점부터 이어갑니다.",
+                    TitleAction.Continue => save.Current.HasShift && save.Current.shifts[0].report == ReportStage.Settled ?
+                        "첫날 정산을 마쳤습니다. 납부 내역과 남은 명전을 확인합니다." : "마지막으로 저장한 지점부터 이어갑니다.",
                     TitleAction.Ledger => "지금까지 인계한 넋과 오늘 품삯을 확인하세요.",
                     TitleAction.Settings => "화면과 소리, 인양 조작을 설정하세요.",
                     TitleAction.Storage => "이 기기에 남아 있는 근무 기록을 확인하세요.",
@@ -500,6 +501,10 @@ namespace AfterRiver.Presentation
             var shiftState = save.Current.shifts[0];
             if (shiftState.IsExecuted)
                 return $"첫날 참수 · 품삯 {shiftState.earnings}닢 · {ShiftProgress.FirstQuota - shiftState.earnings}닢 부족";
+            if (shiftState.report == ReportStage.Settled)
+                return $"첫날 정산 완료 · 납부 {ShiftProgress.FirstQuota}닢 · 순수입 {shiftState.NetIncome}닢 · 보유 {shiftState.wallet}닢";
+            if (shiftState.report == ReportStage.Review)
+                return $"첫날 보고 대기 · 품삯 {shiftState.earnings}닢 · 남은 인양 {shiftState.Remaining}회";
             return $"첫날 · 인계 {shiftState.delivered}명 · 품삯 {shiftState.earnings}닢\n남은 인양 {ShiftProgress.DailyAttempts - shiftState.actionId}회";
         }
 

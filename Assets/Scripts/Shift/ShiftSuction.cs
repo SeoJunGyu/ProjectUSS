@@ -143,7 +143,7 @@ namespace AfterRiver.Presentation
 
         private void CheckVerdict()
         {
-            closing = !preview && state.actionId == ShiftProgress.DailyAttempts && state.earnings < data.quotas[day - 1];
+            closing = !preview && state.IsExecuted;
             verdict.SetActive(closing);
             if (!closing) return;
             int shortfall = data.quotas[day - 1] - state.earnings;

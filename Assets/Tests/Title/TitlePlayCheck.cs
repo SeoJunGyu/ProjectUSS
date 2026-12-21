@@ -494,6 +494,7 @@ namespace AfterRiver.Tests
             yield return Capture("Depart");
             yield return Click("SkipStory");
             yield return new WaitForSecondsRealtime(1.1f);
+            yield return Click("ShiftPause");
             yield return Click("ShiftTitle");
             yield return new WaitForSecondsRealtime(.55f);
             yield return Click("Storage");

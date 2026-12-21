@@ -9,7 +9,7 @@ namespace AfterRiver.Presentation
         public static ResourceRequest[] Preload()
         {
             string[] names = { "River", "Signs", "MoonGate", "Magistrate", "Brush0", "Brush1", "Brush2", "Skiff", "Ferry",
-                "Arrive", "Gather", "Seal", "String0", "String1", "String2", "String3", "String4",
+                "Arrive", "Gather", "Seal", "Purse", "TaxSeal", "String0", "String1", "String2", "String3", "String4",
                 "String5", "Drop0", "Drop1", "Drop2", "Drop3" };
             var requests = new ResourceRequest[names.Length];
             for (int i = 0; i < names.Length; i++)
@@ -144,6 +144,8 @@ namespace AfterRiver.Presentation
             inputFrame = Time.frameCount;
             step = hasOrder ? Step.Order : Step.Ready;
             if (hasOrder) ShowLine(0);
+            else if (state.report != AfterRiver.Saves.ReportStage.River && !state.IsExecuted)
+                DisplayReport(false);
         }
 
         private void AnimateRiver(float crossingProgress)

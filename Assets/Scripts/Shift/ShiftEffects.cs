@@ -172,7 +172,13 @@ namespace AfterRiver.Presentation
                 item.transform.localScale = Vector3.one;
             }
             Cancel();
-            if (!closing) IssueReceipt(skipEffect);
+            if (closing) return;
+            if (!preview && state.report == AfterRiver.Saves.ReportStage.Review)
+            {
+                DisplayReport(true, true);
+                return;
+            }
+            IssueReceipt(skipEffect);
         }
 
         private void OnDisable()

@@ -12,7 +12,7 @@ using UnityEngine.UI;
 namespace AfterRiver.Tests
 {
     // 검사용 개발 빌드에서만 -checkTitle 인자로 실행한다.
-    public sealed class TitlePlayCheck : MonoBehaviour
+    public sealed partial class TitlePlayCheck : MonoBehaviour
     {
         private Keyboard keyboard;
         private Mouse mouse;
@@ -138,7 +138,7 @@ namespace AfterRiver.Tests
 
         private IEnumerator Watchdog()
         {
-            yield return new WaitForSecondsRealtime(50);
+            yield return new WaitForSecondsRealtime(95);
             Debug.LogError("[Title] Timed out");
             Application.Quit(3);
         }
@@ -152,9 +152,10 @@ namespace AfterRiver.Tests
             foreach (AudioSource source in opening.GetComponents<AudioSource>())
             {
                 var group = source.outputAudioMixerGroup;
-                Check(group.audioMixer == mixer && group.name == (source.loop ? "BGM" : "SFX"), source.clip.name);
-                Check(source.mute == (master * (source.loop ? music : effects) == 0), "Mute " + source.clip.name);
-                if (source.loop && AudioSettings.dspTime > 0.3)
+                bool score = source.clip.name == "HarborSong" || source.clip.name == "CrossingSong";
+                Check(group.audioMixer == mixer && group.name == (score ? "BGM" : "SFX"), source.clip.name);
+                Check(source.mute == (master * (score ? music : effects) == 0), "Mute " + source.clip.name);
+                if (source.loop && source.volume > 0 && AudioSettings.dspTime > 0.3)
                 {
                     Check(source.isPlaying, "Stopped loop " + source.clip.name);
                 }
@@ -195,7 +196,7 @@ namespace AfterRiver.Tests
             yield return CheckPeak(data, "Background", true);
             music.value = 0;
             CheckMix(0.55f, 0, 1);
-            yield return CheckPeak(data, "Music off", false);
+            yield return CheckPeak(data, "Wind only", true);
             ui.PlayOneShot(sample, 0.3f);
             yield return CheckPeak(data, "SFX only", true);
             effects.value = 0;
@@ -334,7 +335,21 @@ namespace AfterRiver.Tests
             keyboard = InputSystem.AddDevice<Keyboard>();
             mouse = InputSystem.AddDevice<Mouse>();
             yield return new WaitForSecondsRealtime(0.5f);
-            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-verifySettings") >= 0)
+            var args = System.Environment.GetCommandLineArgs();
+            int shift = System.Array.IndexOf(args, "-checkShift");
+            if (shift >= 0 && shift + 1 < args.Length)
+            {
+                yield return CheckShift(args[shift + 1]);
+                yield break;
+            }
+            int stage = System.Array.IndexOf(args, "-checkVoyage");
+            if (stage >= 0 && stage + 1 < args.Length)
+            {
+                yield return CheckVoyage(args[stage + 1]);
+                yield break;
+            }
+
+            if (System.Array.IndexOf(args, "-verifySettings") >= 0)
             {
                 yield return VerifyRestart();
                 yield break;
@@ -435,23 +450,23 @@ namespace AfterRiver.Tests
             yield return Click("InputTab");
             yield return Press(Key.DownArrow);
             Check(Selection == "RightClick", "Input first row");
-            CheckHint("[회수하기]");
+            CheckHint("Esc");
             yield return Press(Key.Enter);
-            CheckHint("[회수하기]");
+            CheckHint("Esc");
             yield return Capture("Recover");
             yield return Hover("Numbers");
-            CheckHint("왼쪽부터 1, 2, 3");
+            CheckHint("무늬별");
             yield return Hover("Numbers label");
             CheckHint("인양 전용");
             yield return Hover("Numbers");
-            CheckHint("클릭");
+            CheckHint("[도감]");
             yield return Capture("Numbers");
             yield return Click("Numbers");
-            CheckHint("클릭");
+            CheckHint("[도감]");
             yield return Hover("EnterKey");
-            CheckHint("[내려가기]");
+            CheckHint("[일 시작]");
             yield return Click("EnterKey");
-            CheckHint("[구조하기]");
+            CheckHint("[일 시작]");
             yield return Capture("Controls");
             yield return CheckColorModes();
             yield return Click("AudioTab");
@@ -475,8 +490,12 @@ namespace AfterRiver.Tests
             CheckMix(0.35f, 0.5f, 0.5f);
             CheckSavedSettings();
             yield return Click("Depart");
+            yield return new WaitForSecondsRealtime(3.25f);
             yield return Capture("Depart");
-            yield return Click("Back");
+            yield return Click("SkipStory");
+            yield return new WaitForSecondsRealtime(1.1f);
+            yield return Click("ShiftTitle");
+            yield return new WaitForSecondsRealtime(.55f);
             yield return Click("Storage");
             yield return Capture("Storage");
             yield return Press(Key.Escape);

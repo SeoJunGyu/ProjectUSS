@@ -52,12 +52,16 @@ namespace AfterRiver.Saves
         public int actionId;
         public int step;
         public int night;
+        public int selectedColumn;
+        public int mass;
+        public int basePrice;
+        public int bonusHalfSteps;
     }
 
     [Serializable]
     public sealed class PlayerProfile
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 5;
         public int version = CurrentVersion;
         public long sequence;
         public string savedUtc;
@@ -66,6 +70,10 @@ namespace AfterRiver.Saves
 
         // JsonUtility의 참조형 null 처리에 의존하지 않는다. 진행 중인 항해는 최대 한 건이다.
         public VoyageProgress[] progress = Array.Empty<VoyageProgress>();
+        public ShiftProgress[] shifts = Array.Empty<ShiftProgress>();
+        // 재출근으로 초기화되는 근무 상태와 별개로, 첫 인양 완료 여부를 유지한다.
+        public bool firstHaulComplete;
+        public bool HasShift => shifts != null && shifts.Length == 1;
         public bool HasVoyage => progress != null && progress.Length == 1;
     }
 }

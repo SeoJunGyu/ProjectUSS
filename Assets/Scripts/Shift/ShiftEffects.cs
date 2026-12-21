@@ -1,0 +1,192 @@
+using System;
+using System.Text;
+using UnityEngine;
+using UnityEngine.UI;
+using AfterRiver.Harvest;
+
+namespace AfterRiver.Presentation
+{
+    public sealed partial class ShiftController
+    {
+        private AudioSource effects;
+        private AudioClip arrival, seal, gather;
+        private readonly AudioSource[] voices = new AudioSource[6];
+        private readonly AudioClip[] drops = new AudioClip[4];
+        private readonly double[] beats = new double[6];
+        private int slotIndex, displayedPercent;
+        private double started, finish;
+        private bool stamped;
+        private static readonly double[] intervals = { .14, .12, .10, .09, .08, .08 };
+        private readonly StringBuilder summary = new StringBuilder(90);
+
+        private AudioSource Channel(AudioSource source)
+        {
+            var channel = gameObject.AddComponent<AudioSource>();
+            channel.outputAudioMixerGroup = source.outputAudioMixerGroup;
+            channel.playOnAwake = false;
+            return channel;
+        }
+
+        private void LoadSound(AudioSource source)
+        {
+            effects = Channel(source);
+            arrival = Resources.Load<AudioClip>("FirstShift/Arrive");
+            seal = Resources.Load<AudioClip>("FirstShift/Seal");
+            gather = Resources.Load<AudioClip>("FirstShift/Gather");
+            for (int i = 0; i < 6; i++)
+            {
+                voices[i] = Channel(source);
+                voices[i].clip = Resources.Load<AudioClip>("FirstShift/String" + i);
+                voices[i].volume = .36f;
+                if (i < 4) drops[i] = Resources.Load<AudioClip>("FirstShift/Drop" + i);
+            }
+        }
+
+        private void SetSound()
+        {
+            bool mute = Pref.master == 0 || Pref.effects == 0;
+            effects.mute = mute;
+            foreach (var voice in voices) voice.mute = mute;
+        }
+
+        private void StopSound()
+        {
+            if (writing != null) writing.Stop();
+            effects.Stop();
+            foreach (var voice in voices) voice.Stop();
+        }
+
+        private void Play(AudioClip clip, float volume)
+        {
+            if (!effects.mute) effects.PlayOneShot(clip, volume);
+        }
+
+        private void StartPayment()
+        {
+            ClearEstimate();
+            step = Step.Paying;
+            inputFrame = Time.frameCount;
+            started = AudioSettings.dspTime;
+            fallbackStart = Time.unscaledTimeAsDouble;
+            stamped = false;
+            displayedPercent = slotIndex = 0;
+            StartSuction();
+            foreach (var seg in trail) seg.enabled = false;
+            foreach (var r in ring) r.enabled = false;
+            guide.text = "호리병에 넋을 담는 중     ·     Space로 넘기기";
+            subtotal.text = Formula(0);
+            count.text = "기본 " + result.principal + "닢  +  수당 " + result.allowance + "닢";
+            details.text = "영혼 " + rules.Count + "명";
+            summary.Clear();
+            int noteIndex = 0;
+            double cursor = arrivalTime + .10;
+            for (int i = 0; i < charms.Length; i++)
+            {
+                slots[i].color = quiet;
+                knots[i].enabled = false;
+                beats[i] = -1;
+                if ((result.lit & 1 << i) == 0) continue;
+                beats[i] = cursor;
+                var c = data.charms[charms[i] - 1];
+                if (noteIndex > 0) summary.Append("  ");
+                summary.Append(c.name).Append('+').Append(c.percent).Append('%');
+                if (!voices[noteIndex].mute) voices[noteIndex].PlayScheduled(started + cursor);
+                cursor += intervals[noteIndex];
+                noteIndex++;
+            }
+
+            if (noteIndex == 0) summary.Append("기본 인계");
+            finish = cursor + (noteIndex == 0 ? .12 : .22);
+            lastResult = summary.Append("    ·    ").Append(result.Pay).Append("닢 인계").ToString();
+            vessel.SetActive(true);
+            mouth.anchoredPosition = At(640, 320);
+            stamp.text = "+" + result.Pay + "닢";
+        }
+
+        private double fallbackStart;
+        private void UpdatePayment()
+        {
+            // 오디오 장치가 없거나 재설정된 경우에도 인계가 끝나야 한다.
+            double elapsed = AudioSettings.dspTime - started;
+            double wall = Time.unscaledTimeAsDouble - fallbackStart;
+            if (elapsed < 0 || wall - elapsed > .1) elapsed = wall;
+            AnimateSuction(elapsed);
+            while (slotIndex < charms.Length && beats[slotIndex] <= elapsed)
+            {
+                int i = slotIndex++;
+                if (beats[i] < 0) continue;
+                var c = data.charms[charms[i] - 1];
+                displayedPercent += c.percent;
+                slots[i].color = Gold;
+                knots[i].enabled = true;
+                guide.text = c.name + "   ·   " + c.condition + "    +" + c.percent + "%";
+                details.text = "누적 배율   +" + displayedPercent + "%";
+                subtotal.text = Formula(displayedPercent);
+            }
+            if (Motion)
+            {
+                for (int i = 0; i < slotIndex; i++)
+                {
+                    if (beats[i] < 0) continue;
+                    float t = Mathf.Clamp01((float)(elapsed - beats[i]) / .21f);
+                    float arc = Mathf.Sin(t * Mathf.PI);
+                    echoes[i].enabled = t < 1;
+                    echoes[i].color = new Color(Gold.r, Gold.g, Gold.b, .7f * (1 - t));
+                    echoes[i].rectTransform.sizeDelta = new Vector2(60 + (140 + i * 54) * t, 12 + (51 + i * 10) * t);
+                    charmImages[i].rectTransform.anchoredPosition = At(62, 26 - arc * 15);
+                    charmImages[i].transform.localScale = Vector3.one * (1 + .45f * arc);
+                    if (i == slotIndex - 1) subtotal.transform.localScale = Vector3.one * (1 + .1f * arc);
+                }
+            }
+
+            if (elapsed >= finish - .23 && Motion)
+            {
+                float progress = Mathf.Clamp01((float)((elapsed - finish + .23) / .23));
+                stamp.enabled = true;
+                stamp.rectTransform.anchoredPosition = Vector2.Lerp(At(640, 292), At(408, 84), progress * progress);
+                stamp.transform.localScale = Vector3.one * (1.12f - progress * .23f);
+            }
+            if (!stamped && elapsed >= finish - .10)
+            {
+                stamped = true;
+                Play(seal, .42f);
+                guide.text = lastResult;
+                details.text = "+" + result.Pay + "닢 인계";
+                if (state.earnings >= data.quotas[day - 1] && state.earnings - result.Pay < data.quotas[day - 1])
+                    details.text = "첫 할당 달성   ·   +" + result.Pay + "닢";
+            }
+            if (elapsed >= finish) FinishPayment(false);
+        }
+
+        private void FinishPayment(bool skipEffect)
+        {
+            StopSuction();
+            if (skipEffect) StopSound();
+            foreach (var echo in echoes) echo.enabled = false;
+            stamp.enabled = false;
+            subtotal.transform.localScale = Vector3.one;
+            vessel.transform.localScale = Vector3.one;
+            foreach (var item in charmImages)
+            {
+                item.rectTransform.anchoredPosition = At(62, 26);
+                item.transform.localScale = Vector3.one;
+            }
+            Cancel();
+            if (!closing) IssueReceipt(skipEffect);
+        }
+
+        private void OnDisable()
+        {
+            if (rules != null) rules.Committed -= ShowPayment;
+            if (effects != null) StopSound();
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var mark in marks) if (mark != null) Destroy(mark);
+            if (circle != null) Destroy(circle);
+            if (halo != null) Destroy(halo);
+            if (bottle != null) Destroy(bottle);
+        }
+    }
+}

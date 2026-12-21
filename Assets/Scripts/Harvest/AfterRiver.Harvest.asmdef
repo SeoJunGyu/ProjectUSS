@@ -1,0 +1,6 @@
+{
+    "name": "AfterRiver.Harvest",
+    "references": [
+        "AfterRiver.Saves"
+    ]
+}

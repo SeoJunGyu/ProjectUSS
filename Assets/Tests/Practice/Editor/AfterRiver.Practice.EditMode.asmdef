@@ -1,0 +1,6 @@
+{
+    "name": "AfterRiver.Practice.EditMode",
+    "references": ["AfterRiver.Practice", "AfterRiver.Saves"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

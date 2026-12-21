@@ -1,0 +1,504 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+using AfterRiver.Saves;
+using AfterRiver.Harvest;
+
+namespace AfterRiver.Presentation
+{
+    public sealed partial class ShiftController : MonoBehaviour
+    {
+        private enum Step { Crossing, Order, Landing, Ready, Drawing, Paying, Popup, Returning }
+        private Step step;
+        private Action returnToTitle, hideTitle;
+        private GamePreferences Pref => service.Current.settings;
+        private bool Motion => !Pref.reduceMotion;
+        private bool Fade => Motion && Pref.transitions;
+        private SaveService service;
+        private ShiftProgress state;
+        private FerryTable data;
+        private HaulRules rules;
+        private Haul result;
+        private int[] charms = Array.Empty<int>();
+        private int day = 1, hover, inputFrame;
+        private bool preview, hasOrder;
+        private bool IsFirstHaul => !preview && !service.Current.firstHaulComplete && state.actionId == 0;
+        private string lastResult, lastFormula;
+        private float timer;
+        private Vector2 previous;
+        private CanvasGroup layer;
+        private Canvas rootCanvas;
+        private const string FirstHint = "왼쪽 위 달토끼를 누른 채 오른쪽으로 네 명을 잇고 놓으세요";
+#if UNITY_EDITOR || DEBUG || UNITY_INCLUDE_INSTRUMENTATION
+        private GameObject testOptions;
+        private string savedResult, savedFormula;
+#endif
+        public ShiftProgress NewBoard() => rules.StartDay(Environment.TickCount & int.MaxValue);
+
+        public static ShiftController Create(Transform parent, Font gameFont, AudioSource sound, HarborOpening harbor)
+        {
+            var root = new GameObject("FirstShift", typeof(RectTransform), typeof(CanvasGroup));
+            root.SetActive(false);
+            var rect = root.GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
+            rect.sizeDelta = new Vector2(1280, 720);
+            var view = root.AddComponent<ShiftController>();
+            view.layer = root.GetComponent<CanvasGroup>();
+            view.rootCanvas = parent.GetComponentInParent<Canvas>().rootCanvas;
+            view.harbor = harbor;
+            view.font = gameFont;
+            view.data = JsonUtility.FromJson<FerryTable>(Resources.Load<TextAsset>("FirstShift/Ferry").text);
+            view.rules = new HaulRules(view.data);
+            view.LoadSound(sound);
+            return view;
+        }
+
+        public void Open(SaveService save, Action onReturn, Action hideMenu)
+        {
+            service = save;
+            returnToTitle = onReturn;
+            hideTitle = hideMenu;
+            if (atlas == null) BuildView();
+            HideReceipt();
+            state = rules.RestoreBoard(save.Current.shifts[0]);
+            day = state.day;
+            preview = false;
+            charms = Array.Empty<int>();
+            lastResult = "";
+            hasOrder = IsFirstHaul;
+            step = Step.Crossing;
+            timer = 0;
+            layer.alpha = 1;
+            layer.interactable = false;
+            gameObject.SetActive(true);
+            SetSound();
+            if (Fade) Play(arrival, .4f);
+            rules.Clear();
+            ShowBoard();
+            PrepareStory();
+            UpdateCrossing(0);
+        }
+
+        private void Begin()
+        {
+            if (step != Step.Order || Time.frameCount == inputFrame) return;
+            if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame) Play(seal, .25f);
+            writing.Stop();
+            step = Step.Landing;
+            skipStory.SetActive(false);
+            timer = 0;
+            inputFrame = Time.frameCount;
+            if (!Fade) UpdateLanding(1);
+        }
+
+        private void Exit()
+        {
+            if (step != Step.Ready && step != Step.Order) return;
+            step = Step.Returning;
+            layer.interactable = false;
+            timer = 0;
+            StopSound();
+        }
+
+        private void Update()
+        {
+            var keys = Keyboard.current;
+            var mouse = Mouse.current;
+            bool back = keys != null && keys.escapeKey.wasPressedThisFrame;
+            bool enter = keys != null && keys.enterKey.wasPressedThisFrame;
+            bool help = keys != null && keys.f1Key.wasPressedThisFrame;
+            float dt = Time.unscaledDeltaTime;
+            if (step == Step.Crossing)
+            {
+                UpdateCrossing(dt);
+                return;
+            }
+            if (step == Step.Landing)
+            {
+                UpdateLanding(dt);
+                return;
+            }
+            if (step == Step.Returning)
+            {
+                timer += dt;
+                float progress = Fade ? Mathf.Clamp01(timer / .55f) : 1;
+                Shade(progress);
+                if (progress >= .5f && returnToTitle != null)
+                {
+                    contents.alpha = 0;
+                    returnToTitle();
+                    returnToTitle = null;
+                }
+                if (progress >= 1) gameObject.SetActive(false);
+                return;
+            }
+
+            if (inputFrame == Time.frameCount) return;
+            if (step == Step.Order)
+            {
+                if (back) { Exit(); return; }
+                AnimateConversation(dt);
+                if ((enter && Pref.enterConfirm) || (keys != null && keys.spaceKey.wasPressedThisFrame))
+                    AdvanceStory();
+                return;
+            }
+            if (step == Step.Popup)
+            {
+                if (back || help) ClosePopup();
+                return;
+            }
+            if (step == Step.Paying)
+            {
+                if (back || (keys != null && keys.spaceKey.wasPressedThisFrame) ||
+                    (mouse != null && mouse.leftButton.wasPressedThisFrame)) FinishPayment(true);
+                else UpdatePayment();
+                return;
+            }
+
+            if (closing)
+            {
+                if (back) Exit();
+                return;
+            }
+            AnimateReceipt(dt);
+            AnimateWater();
+            if (step == Step.Drawing && (back || (mouse != null && Pref.rightClickRecover && mouse.rightButton.wasPressedThisFrame)))
+            {
+                Cancel();
+                return;
+            }
+            if (step == Step.Ready)
+            {
+                if (back) { Exit(); return; }
+                if (help) { ShowPopup(2); return; }
+                if (keys != null && Pref.numberKeys)
+                {
+                    for (int i = 0; i < 3; i++)
+                    {
+                        if (!keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) continue;
+                        ShowPopup(1, i);
+                        return;
+                    }
+                }
+            }
+            if (mouse == null || state.actionId >= ShiftProgress.DailyAttempts) return;
+            Camera camera = rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : rootCanvas.worldCamera;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform,
+                mouse.position.ReadValue(), camera, out Vector2 point)) return;
+            point = new Vector2(point.x + 640, 360 - point.y);
+            if (step == Step.Ready)
+            {
+                int index = HaulRules.Near(point.x, point.y);
+                if (IsFirstHaul && index != 0) index = -1;
+                if (index != hover)
+                {
+                    if (hover >= 0)
+                    {
+                        ring[hover].enabled = false;
+                        face[hover].rectTransform.localScale = Vector3.one;
+                    }
+                    hover = index;
+                    if (IsFirstHaul || index < 0) ShowHint();
+                    else
+                    {
+                        ring[index].enabled = true;
+                        if (Motion) face[index].rectTransform.localScale = Vector3.one * 1.14f;
+                        var info = data.spirits[state.souls[index]];
+                        guide.text = info.name + "   ·   " + info.symbol + "   ·   기본 " + info.@base + "닢     " + info.rule;
+                    }
+                }
+                if (!mouse.leftButton.wasPressedThisFrame || point.y < 95 || point.y > 535 || point.x < 0 || point.x > 1280) return;
+                if (IsFirstHaul && index != 0)
+                {
+                    guide.text = "왼쪽 위 고리가 있는 달토끼를 먼저 누르세요. 기회는 그대로입니다.";
+                    return;
+                }
+                HideReceipt();
+                fill.sizeDelta = new Vector2(262 * Mathf.Clamp01(state.earnings / (float)data.quotas[day - 1]), 5);
+                if (preview) example.gameObject.SetActive(false);
+                if (hover >= 0)
+                {
+                    ring[hover].enabled = false;
+                    face[hover].rectTransform.localScale = Vector3.one;
+                }
+                previous = point;
+                step = Step.Drawing;
+                vessel.SetActive(true);
+            }
+            if (step == Step.Drawing)
+            {
+                Draw(point);
+                if (step == Step.Drawing && (mouse.leftButton.wasReleasedThisFrame || !mouse.leftButton.isPressed)) Confirm();
+            }
+        }
+
+        private void Draw(Vector2 point)
+        {
+            mouth.anchoredPosition = At(Mathf.Clamp(point.x + 38, 24, 1256), Mathf.Clamp(point.y - 10, 94, 476));
+            int was = rules.Count;
+            if (rules.Sweep(previous.x, previous.y, point.x, point.y))
+            {
+                if (IsFirstHaul && !rules.FollowsFirstRoute())
+                {
+                    RetryFirstHaul();
+                    return;
+                }
+                for (int i = was; i < rules.Count; i++)
+                    Play(drops[i], .30f / Mathf.Sqrt(rules.Count - was));
+                result = rules.Preview(state, charms);
+                ShowHand();
+                ShowEstimate();
+                if (IsFirstHaul) GuideNextSoul();
+            }
+            previous = point;
+        }
+
+        private void ShowHand()
+        {
+            for (int i = 0; i < rules.Count; i++)
+            {
+                int id = rules[i];
+                ring[id].enabled = true;
+                if (i == 0) continue;
+                Vector2 from = At(HaulRules.X(rules[i - 1]), HaulRules.Y(rules[i - 1]));
+                Vector2 to = At(HaulRules.X(id), HaulRules.Y(id));
+                var seg = trail[i].rectTransform;
+                seg.anchoredPosition = from;
+                seg.sizeDelta = new Vector2((to - from).magnitude, 3);
+                seg.localRotation = Quaternion.Euler(0, 0, Vector2.SignedAngle(Vector2.right, to - from));
+                trail[i].enabled = true;
+            }
+            guide.text = "놓으면 " + result.Pay + "닢 인계     ·     " + (Pref.rightClickRecover ? "우클릭 또는 " : "") + "Esc로 취소";
+            count.text = "직접 담기   " + rules.Count + " / 4     ·     영혼 수당 +" + result.allowance + "닢";
+            subtotal.text = Formula(result.percent);
+            details.text = "기본 " + result.principal + "닢    ·    물품 +" + result.percent + "%";
+            for (int i = 0; i < charms.Length; i++)
+            {
+                knots[i].enabled = (result.lit & 1 << i) != 0;
+                slots[i].color = knots[i].enabled ? Gold : quiet;
+            }
+        }
+
+        private string Formula(int percent) => $"{result.Subtotal}닢 × {1 + percent / 100f:F2} = {result.Subtotal * (100 + percent) / 100}닢";
+
+        private void RetryFirstHaul()
+        {
+            Cancel();
+            guide.text = "왼쪽 위 토끼부터 네 명을 순서대로 이으세요. 기회는 그대로입니다.";
+        }
+
+        private void GuideNextSoul()
+        {
+            bool filled = rules.FinishedFirstRoute;
+            nextSoul.enabled = !filled;
+            if (filled)
+            {
+                example.gameObject.SetActive(false);
+                guide.text = "네 명을 모두 담았습니다. 마우스를 놓으면 " + result.Pay + "닢을 받습니다.";
+                return;
+            }
+            nextSoul.rectTransform.anchoredPosition = At(HaulRules.X(rules.Count), HaulRules.Y(rules.Count));
+            guide.text = rules.Count + " / 4     ·     누른 채 오른쪽의 다음 고리까지 이으세요";
+        }
+
+        private void Confirm()
+        {
+            if (IsFirstHaul && !rules.FinishedFirstRoute)
+            {
+                RetryFirstHaul();
+                return;
+            }
+            if (rules.Count == 0) { Cancel(); return; }
+            if (rules.TryCommit(state, result, preview ? null : service)) return;
+
+            Cancel();
+            guide.text = service.Error ?? "다시 시도해 주세요.";
+        }
+
+        private void OnEnable()
+        {
+            rules.Committed += ShowPayment;
+        }
+
+        private void ShowPayment(ShiftProgress next, Haul committed)
+        {
+            state = next;
+            result = committed;
+            firstFocus.gameObject.SetActive(false);
+            example.gameObject.SetActive(false);
+            lastFormula = Formula(result.percent);
+            StartPayment();
+        }
+
+        private void Cancel()
+        {
+            inputFrame = Time.frameCount;
+            step = Step.Ready;
+            rules.Clear();
+            ShowBoard();
+        }
+
+        private void ShowBoard()
+        {
+            bool guided = IsFirstHaul;
+            firstFocus.gameObject.SetActive(guided);
+            nextSoul.enabled = guided;
+            nextSoul.rectTransform.anchoredPosition = At(HaulRules.X(0), HaulRules.Y(0));
+            example.gameObject.SetActive(guided || (preview && state.actionId == 0));
+            lessonPanel.SetActive(guided);
+            for (int i = 0; i < slots.Length; i++) slots[i].gameObject.SetActive(!guided);
+            ClearEstimate();
+            HideReceipt();
+            hover = -1;
+            vessel.SetActive(false);
+            foreach (var segment in trail) segment.enabled = false;
+            rank.text = preview ? "검수   ·   " + (day == 1 ? "수습" : day == 3 ? "정식" : "선임") + " " + charms.Length + "개" : "수습 차사    /    첫날";
+            int goal = data.quotas[day - 1];
+            money.text = "오늘 품삯   " + state.earnings + " / " + goal + "닢";
+            fill.sizeDelta = new Vector2(262 * Mathf.Clamp01((float)state.earnings / goal), 5);
+            for (int i = 0; i < 5; i++) dots[i].color = i < 5 - state.actionId ? Gold : new Color32(69, 88, 101, 255);
+            for (int i = 0; i < 40; i++)
+            {
+                int id = state.souls[i];
+                face[i].uvRect = Cell(id, 0);
+                face[i].rectTransform.anchoredPosition = At(HaulRules.X(i), HaulRules.Y(i));
+                face[i].rectTransform.localScale = Vector3.one;
+                symbols[i].texture = marks[id % 3];
+                symbols[i].enabled = preview;
+                markBacks[i].enabled = preview;
+                var tint = id % 3 == 0 ? Mint : id % 3 == 1 ? UiTheme.Get(UiRole.Danger, paper) : Gold;
+                symbols[i].color = Pref.highContrast ? Color.white : tint;
+                shine[i].color = tint;
+                ring[i].enabled = false;
+                ring[i].color = Gold;
+                amounts[i].text = data.spirits[id].@base.ToString();
+                amounts[i].color = id >= 9 ? Gold : paper;
+            }
+            for (int i = 0; i < slots.Length; i++)
+            {
+                bool free = i < ShiftProgress.SlotsForDay(day);
+                bool equipped = i < charms.Length;
+                slots[i].color = free ? new Color32(97, 125, 133, 255) : new Color32(61, 66, 74, 255);
+                knots[i].enabled = false;
+                charmImages[i].enabled = equipped;
+                slotName[i].color = free ? paper : quiet;
+                slotValue[i].color = free ? Mint : Gold;
+                if (equipped)
+                {
+                    var c = data.charms[charms[i] - 1];
+                    charmImages[i].uvRect = Cell(c.col, c.row);
+                    slotName[i].text = c.name;
+                    slotValue[i].text = "+" + c.percent + "%";
+                }
+                else
+                {
+                    slotName[i].text = free ? "빈 칸" : "봉인";
+                    slotValue[i].text = free ? "물품 " + (i + 1) : (i == 4 ? "정식 승진" : "선임 승진");
+                }
+            }
+            count.text = "인계 " + state.delivered + "명    ·    물품 " + charms.Length + " / " + ShiftProgress.SlotsForDay(day);
+            subtotal.text = state.actionId == 0 ? "호리병   0 / 4" : lastResult.Length > 0 ? lastFormula : "저장된 강가";
+            CheckVerdict();
+            details.text = state.earnings >= goal ? "오늘 할당 달성" : "할당까지 " + (goal - state.earnings) + "닢";
+            ShowHint();
+        }
+
+        private void ShowHint()
+        {
+            if (preview && state.actionId == 0)
+            {
+                guide.text = "연쇄 비교 전용   ·   왼쪽 위 초승달 넷을 쓸어 품삯을 비교하세요";
+                return;
+            }
+            guide.text = state.actionId == 5 ? "첫날 인양을 마쳤습니다   ·   타이틀에서 근무 장부를 확인하세요" :
+                lastResult.Length > 0 ? lastResult : IsFirstHaul ? FirstHint : "영혼 위를 드래그하세요.  한 번에 네 명까지 담습니다.";
+        }
+
+        private void AnimateWater()
+        {
+            if (!Motion) return;
+            for (int i = 0; i < waves.Length; i++)
+            {
+                float phase = Mathf.Repeat(Time.unscaledTime * .42f + i * .37f, 1);
+                waves[i].rectTransform.sizeDelta = new Vector2(30 + 70 * phase, 8 + 11 * phase);
+                waves[i].color = new Color(.45f, .86f, 1, .24f * Mathf.Sin(phase * Mathf.PI));
+            }
+            if (example.gameObject.activeSelf)
+                example.anchoredPosition = At(640 + Mathf.Round(Mathf.Sin(Time.unscaledTime * 4) * 7), 360);
+            for (int i = 0; i < 40; i++)
+            {
+                float t = Time.unscaledTime * 2.3f + i * 1.7f;
+                float offset = Mathf.Round(3 * Mathf.Sin(t));
+                face[i].rectTransform.anchoredPosition = At(HaulRules.X(i), HaulRules.Y(i) + offset);
+            }
+        }
+
+        private void ShowPopup(int mode, int filter = -1)
+        {
+            if (step != Step.Ready || Time.frameCount == inputFrame) return;
+            step = Step.Popup;
+            inputFrame = Time.frameCount;
+            popup.SetActive(true);
+            icons.SetActive(mode == 1);
+            popupTitle.text = mode == 1 ? (preview ? "강가의 넋  ·  연쇄 비교" : "첫날의 넋   ·   둘 다 초승달") : mode == 2 ? "강림의 업무 지침" : "연쇄 비교   ·   저장과 분리된 검수";
+            popupBody.text = mode == 3 ? "같은 첫 줄을 쓸어 담으며 품삯과 소리를 비교하세요.\n본편의 영혼, 인양 횟수, 명전은 변하지 않습니다.\n[본편 복귀]를 누르면 원래 강가로 돌아갑니다." :
+                mode == 2 ? "마우스 왼쪽 버튼으로 영혼을 쓸고 놓으세요. 한 병에 최대 네 명까지 담습니다.\n다른 무늬도 함께 담을 수 있습니다. 첫날은 초승달만 나오며 둘째 날 마름모가 열립니다.\n" +
+                (IsFirstHaul ? "첫 인양은 왼쪽 위 네 명을 오른쪽으로 이으세요. 틀려도 기회는 줄지 않습니다." :
+                    "달토끼를 먼저 담으면 1닢이 추가됩니다. 하루 다섯 번, 손을 놓으면 저장됩니다.") + "\n\nEsc로 드래그 취소 또는 타이틀 복귀   ·   F1 도움말\n" +
+                (Pref.numberKeys ? "1~3 무늬별 도감   ·   " : "") + (Pref.rightClickRecover ? "우클릭 취소   ·   " : "") + "Space 연출 넘기기" : "";
+            for (int i = 0; i < 12; i++)
+            {
+                int id = i;
+                var soul = data.spirits[id];
+                bool available = preview || soul.firstDay <= day;
+                bookIcons[i].enabled = available;
+                bookIcons[i].uvRect = Cell(id, 0);
+                bookNames[i].text = soul.name + " · " + soul.symbol + " · " + soul.@base + "닢";
+                bookTips[i].text = soul.rule;
+                bookNames[i].color = available && (filter < 0 || i % 3 == filter) ? Gold : quiet;
+                if (!available)
+                {
+                    bookNames[i].text = soul.firstDay + "일차부터 등장";
+                    bookTips[i].text = "봉인";
+                }
+            }
+#if UNITY_EDITOR || DEBUG || UNITY_INCLUDE_INSTRUMENTATION
+            testOptions.SetActive(mode == 3);
+#endif
+        }
+
+        private void ClosePopup()
+        {
+            popup.SetActive(false);
+            step = Step.Ready;
+            inputFrame = Time.frameCount;
+        }
+
+#if UNITY_EDITOR || DEBUG || UNITY_INCLUDE_INSTRUMENTATION
+        private void TryLoadout(int n)
+        {
+            if (!preview)
+            {
+                savedResult = lastResult;
+                savedFormula = lastFormula;
+            }
+            int[] reference = { 1, 11, 6, 7, 8, 21 };
+            preview = n >= 0;
+            day = n >= 6 ? 5 : n == 5 ? 3 : 1;
+            charms = preview ? new ArraySegment<int>(reference, 0, n).ToArray() : Array.Empty<int>();
+            state = preview ? rules.StartComparison() : rules.RestoreBoard(service.Current.shifts[0]);
+            lastResult = preview ? "" : savedResult;
+            lastFormula = preview ? "" : savedFormula;
+            ClosePopup();
+            ShowBoard();
+        }
+#endif
+
+        private void OnApplicationFocus(bool focus)
+        {
+            if (!focus && step == Step.Drawing) Cancel();
+        }
+    }
+}

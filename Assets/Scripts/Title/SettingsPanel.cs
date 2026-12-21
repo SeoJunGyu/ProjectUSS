@@ -61,6 +61,15 @@ namespace AfterRiver.Presentation
         public void BeginEdit(GamePreferences applied, TitleButton applyButton)
         {
             // 패널은 비활성일 때도 처음 열 수 있으므로 최초 편집 시 한 번만 연결한다.
+            if (controls == null)
+            {
+                foreach (var label in pages[2].GetComponentsInChildren<Text>(true))
+                {
+                    if (label.name == "RightClick label") label.text = "우클릭으로 취소";
+                    if (label.name == "Numbers label") label.text = "숫자 키로 영혼 정보";
+                    if (label.name == "EnterKey label") label.text = "Enter로 지시 확인";
+                }
+            }
             controls ??= new[]
             {
                 new Selectable[] { contrast, colorPicker, transitions, motion },
@@ -103,9 +112,9 @@ namespace AfterRiver.Presentation
                     ? "움직임 줄이기가 켜져 있어 메뉴가 바로 나타납니다."
                     : "켜면 메뉴와 팝업이 서서히 나타나고, 끄면 바로 나타납니다.",
                 TitleAction.Motion => "입항 연출을 건너뛰고 배경 움직임과 화면 전환 효과를 멈춥니다.",
-                TitleAction.RightClick => "우클릭으로 짐을 건져 올립니다. 꺼도 [회수하기]를 누르면 됩니다.",
-                TitleAction.Numbers => "왼쪽부터 1, 2, 3으로 칸만 고릅니다. 꺼도 칸을 클릭해 고를 수 있습니다.",
-                TitleAction.EnterKey => "칸을 고른 뒤 Enter 대신 [내려가기] 또는 [구조하기]를 누르세요.",
+                TitleAction.RightClick => "인양 중 우클릭으로 취소합니다. 꺼도 Esc로 취소할 수 있습니다.",
+                TitleAction.Numbers => "1~3으로 무늬별 도감을 엽니다. 꺼도 [도감]을 누르면 됩니다.",
+                TitleAction.EnterKey => "Enter로 대화를 넘깁니다. 꺼도 [다음]과 [일 시작]을 누르면 됩니다.",
                 TitleAction.ColorPicker => "색각 보정을 열어 안전과 위험을 구분하기 쉬운 색을 고르세요.",
                 TitleAction.Standard => "안전은 민트색, 위험은 산호색으로 표시합니다.",
                 TitleAction.Protan => "안전은 파란색, 위험은 노란색으로 표시합니다.",
@@ -125,7 +134,7 @@ namespace AfterRiver.Presentation
             return draft.lastTab switch
             {
                 0 => "F11  전체 화면 전환     ·     적용하면 설정이 저장됩니다.",
-                1 => "소리를 들어 보며 조절하세요.   좌우 방향키로 5%씩 변경합니다.",
+                1 => "바람과 물소리는 효과 음량으로 조절합니다.   좌우 방향키로 5%씩 변경합니다.",
                 _ => "인양 전용 단축키입니다. 버튼에 마우스를 올리면 설명이 나옵니다."
             };
         }

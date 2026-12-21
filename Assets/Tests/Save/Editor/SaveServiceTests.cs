@@ -75,7 +75,7 @@ namespace AfterRiver.Tests
         [Test]
         public void OpenOldColorTabOnDisplayWithoutChangingFile()
         {
-            var old = new PlayerProfile { sequence = 3, savedUtc = DateTime.UtcNow.ToString("O") };
+            var old = new PlayerProfile { version = 2, sequence = 3, savedUtc = DateTime.UtcNow.ToString("O") };
             old.settings.lastTab = 3;
             old.settings.colorVision = ColorVisionMode.Protan;
             string original = JsonUtility.ToJson(old, true);
@@ -126,7 +126,7 @@ namespace AfterRiver.Tests
             Assert.IsTrue(service.ApplySettings(settings), service.Error);
             Assert.AreEqual(legacy, File.ReadAllText(Path.Combine(root, "slot.bak")));
             Assert.IsTrue(service.LoadProfile(), service.Error);
-            Assert.AreEqual(2, service.Current.version);
+            Assert.AreEqual(PlayerProfile.CurrentVersion, service.Current.version);
             Assert.AreEqual(9, service.Current.sequence);
             Assert.AreEqual(12, service.Current.progress[0].actionId);
             Assert.AreEqual(3, service.Current.record.memoryMask);
@@ -171,6 +171,25 @@ namespace AfterRiver.Tests
             Assert.AreEqual(original, File.ReadAllText(Path.Combine(root, "slot.bak")));
             Assert.IsTrue(service.ApplySettings(GamePreferences.Default));
             Assert.AreEqual(6, service.Current.sequence);
+        }
+
+        [Test]
+        public void LoadPrePracticeVoyage()
+        {
+            var old = new PlayerProfile
+            {
+                version = 2, sequence = 5, savedUtc = DateTime.UtcNow.ToString("O"),
+                progress = new[] { new VoyageProgress { voyageId = 1, step = 1, night = 1 } }
+            };
+            string previous = JsonUtility.ToJson(old, true).Replace("\r\n", "\n");
+            int start = previous.IndexOf(",\n            \"selectedColumn\"", StringComparison.Ordinal);
+            int end = previous.IndexOf("\n        }", start, StringComparison.Ordinal);
+            previous = previous.Remove(start, end - start);
+            Directory.CreateDirectory(root);
+            File.WriteAllText(slot, previous);
+            Assert.IsTrue(service.LoadProfile(), service.Error);
+            Assert.AreEqual(-1, service.Current.progress[0].selectedColumn);
+            Assert.AreEqual(previous, File.ReadAllText(slot));
         }
 
         [Test]

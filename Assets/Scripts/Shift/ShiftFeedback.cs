@@ -1,0 +1,123 @@
+using UnityEngine;
+using UnityEngine.UI;
+using AfterRiver.Harvest;
+
+namespace AfterRiver.Presentation
+{
+    public sealed partial class ShiftController
+    {
+        private readonly Text[] orderBadges = new Text[HaulRules.HandLimit];
+        private readonly RawImage[] sparks = new RawImage[20];
+        private RectTransform estimated;
+        private CanvasGroup reward;
+        private Text posted;
+        private float rewardTime;
+        private int awarded;
+        private bool crossedGoal;
+
+        private void BuildFeedback()
+        {
+            for (int i = 0; i < orderBadges.Length; i++)
+            {
+                var tag = Box(transform, "Pickup", 0, 0, 52, 21, ink);
+                orderBadges[i] = Label(tag.transform, "OrderNumber", "", 26, 10, 52, 15, Gold);
+            }
+            estimated = Box(transform, "Estimated", 276, 61, 0, 5, Gold).rectTransform;
+            estimated.pivot = new Vector2(0, .5f);
+
+            for (int i = 0; i < sparks.Length; i++)
+            {
+                sparks[i] = Art(transform, marks[i % 3], 0, 0, 10, 10);
+                sparks[i].enabled = false;
+            }
+            var notice = Frame(transform, "Reward", 640, 100, 448, 40);
+            reward = notice.gameObject.AddComponent<CanvasGroup>();
+            reward.blocksRaycasts = false;
+            posted = Label(notice.transform, "Receipt", "", 224, 20, 438, 20, Gold);
+            reward.gameObject.SetActive(false);
+        }
+
+        private void ShowEstimate()
+        {
+            for (int i = 0; i < rules.Count; i++)
+            {
+                int slot = rules[i];
+                var tag = (RectTransform)orderBadges[i].transform.parent;
+                tag.gameObject.SetActive(true);
+                tag.anchoredPosition = At(HaulRules.X(slot) + 41, HaulRules.Y(slot) - 28);
+                int bonus = rules.GetAllowance(i);
+                orderBadges[i].text = bonus > 0 ? (i + 1) + "  +" + bonus : (i + 1).ToString();
+                orderBadges[i].color = bonus > 0 ? Gold : paper;
+            }
+
+            float current = fill.sizeDelta.x;
+            float expected = Mathf.Clamp01((state.earnings + result.Pay) / (float)data.quotas[day - 1]);
+            estimated.anchoredPosition = At(276 + current, 61);
+            estimated.sizeDelta = new Vector2(Mathf.Max(0, expected * 262 - current), 5);
+            if (state.earnings < data.quotas[day - 1] && expected >= 1)
+                guide.text = "놓으면 오늘 할당 달성   ·   +" + result.Pay + "닢     /     Esc로 취소";
+        }
+
+        private void ClearEstimate()
+        {
+            foreach (var badge in orderBadges) badge.transform.parent.gameObject.SetActive(false);
+            estimated.sizeDelta = Vector2.zero;
+        }
+
+        private void HideReceipt()
+        {
+            reward.gameObject.SetActive(false);
+            money.transform.localScale = Vector3.one;
+            foreach (var spark in sparks) spark.enabled = false;
+        }
+
+        private void IssueReceipt(bool skip)
+        {
+            awarded = result.Pay;
+            crossedGoal = state.earnings >= data.quotas[day - 1] &&
+                state.earnings - awarded < data.quotas[day - 1];
+            if (skip) return;
+            rewardTime = 0;
+            reward.gameObject.SetActive(true);
+            reward.alpha = 1;
+            posted.text = crossedGoal ? "◆   첫 할당 달성    ·    +" + awarded + "닢   ◆" :
+                "인계 완료    +" + awarded + "닢    ·    남은 인양 " + (5 - state.actionId) + "회";
+            if (crossedGoal)
+            {
+                Play(voices[2].clip, .20f);
+                Play(voices[4].clip, .15f);
+            }
+        }
+
+        private void AnimateReceipt(float delta)
+        {
+            if (!reward.gameObject.activeSelf) return;
+            rewardTime += delta;
+            float life = crossedGoal ? 2.1f : 1.12f;
+            if (rewardTime >= life)
+            {
+                HideReceipt();
+                return;
+            }
+            if (!Motion) return;
+            reward.alpha = Mathf.Clamp01((life - rewardTime) / .26f);
+            float t = Mathf.Clamp01(rewardTime / .68f);
+            float progress = Mathf.SmoothStep(0, 1, Mathf.Clamp01(t * 1.8f));
+            int goal = data.quotas[day - 1];
+            fill.sizeDelta = new Vector2(262 * Mathf.Clamp01((state.earnings - awarded * (1 - progress)) / goal), 5);
+            money.transform.localScale = Vector3.one * (1 + .095f * Mathf.Sin(progress * Mathf.PI));
+            for (int i = 0; i < sparks.Length; i++)
+            {
+                var spark = sparks[i];
+                spark.enabled = t < 1 && (crossedGoal || i < 8);
+                if (!spark.enabled) continue;
+                float side = i % 2 == 0 ? -1 : 1;
+                float speed = 52 + (i * 31 % 165);
+                float arc = Mathf.Sin(t * Mathf.PI) * (34 + i * 17 % 46);
+                spark.rectTransform.anchoredPosition = At(640 + side * (210 + t * speed), 100 - arc + t * t * speed);
+                spark.rectTransform.localScale = Vector3.one * (1.15f - t);
+                spark.color = i % 3 == 1 ? Mint : Gold;
+            }
+        }
+    }
+}

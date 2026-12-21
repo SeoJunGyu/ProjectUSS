@@ -163,6 +163,7 @@ MonoBehaviour:
   - {fileID: 1035033350, guid: bfff02c89700bec47a48d44b47843c2a, type: 3}
   - {fileID: 922539614, guid: bfff02c89700bec47a48d44b47843c2a, type: 3}
   music: {fileID: 6285600416516285393}
+  riverScore: {fileID: 8300000, guid: c54daee2daea47f5b3633120ea681f51, type: 3}
   ambience: {fileID: 803747640643009229}
   crossing: {fileID: 5433719274389679921}
   titleOffset: {x: 0, y: 0}
@@ -175,7 +176,7 @@ AudioSource:
   m_GameObject: {fileID: 8497711428791962108}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 8887018296206263462, guid: 0b28668c1ae3c2441845f69844656787, type: 2}
+  OutputAudioMixerGroup: {fileID: 204479861056992008, guid: 0b28668c1ae3c2441845f69844656787, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 31394caf2f259da4fb7bf4d1afd826c3, type: 3}
   m_PlayOnAwake: 0
@@ -371,7 +372,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 8887018296206263462, guid: 0b28668c1ae3c2441845f69844656787, type: 2}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: f9c3ef6dcbc93594d8dcd9410954cc8e, type: 3}
+  m_Resource: {fileID: 8300000, guid: 48d569bb74114fd28c4923a05fc17fa2, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1

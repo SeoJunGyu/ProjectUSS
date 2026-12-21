@@ -1,0 +1,414 @@
+{
+  "version": 8,
+  "cellPixels": 24,
+  "columns": 12,
+  "rowOrigin": "top",
+  "quotas": [
+    36,
+    56,
+    78,
+    98,
+    122,
+    150,
+    180
+  ],
+  "spirits": [
+    {
+      "id": "s01",
+      "name": "달토끼",
+      "base": 2,
+      "rule": "첫 번째에 담으면 +1닢",
+      "symbol": "초승달",
+      "col": 0,
+      "row": 0,
+      "firstDay": 1,
+      "weight": 6
+    },
+    {
+      "id": "s02",
+      "name": "꽃각시",
+      "base": 2,
+      "rule": "마지막에 담으면 +1닢",
+      "symbol": "마름모",
+      "col": 1,
+      "row": 0,
+      "firstDay": 2,
+      "weight": 6
+    },
+    {
+      "id": "s03",
+      "name": "별동자",
+      "base": 2,
+      "rule": "두 번째에 담으면 +1닢",
+      "symbol": "별",
+      "col": 2,
+      "row": 0,
+      "firstDay": 3,
+      "weight": 6
+    },
+    {
+      "id": "s04",
+      "name": "갓선비",
+      "base": 3,
+      "rule": "초승달 둘 이상이면 +1닢",
+      "symbol": "초승달",
+      "col": 3,
+      "row": 0,
+      "firstDay": 1,
+      "weight": 4
+    },
+    {
+      "id": "s05",
+      "name": "연화령",
+      "base": 3,
+      "rule": "마름모 둘 이상이면 +1닢",
+      "symbol": "마름모",
+      "col": 4,
+      "row": 0,
+      "firstDay": 2,
+      "weight": 4
+    },
+    {
+      "id": "s06",
+      "name": "도깨비",
+      "base": 3,
+      "rule": "별 둘 이상이면 +1닢",
+      "symbol": "별",
+      "col": 5,
+      "row": 0,
+      "firstDay": 4,
+      "weight": 4
+    },
+    {
+      "id": "s07",
+      "name": "산신령",
+      "base": 4,
+      "rule": "같은 무늬 셋 연속 +2닢",
+      "symbol": "초승달",
+      "col": 6,
+      "row": 0,
+      "firstDay": 3,
+      "weight": 3
+    },
+    {
+      "id": "s08",
+      "name": "여우령",
+      "base": 4,
+      "rule": "세 무늬를 모으면 +2닢",
+      "symbol": "마름모",
+      "col": 7,
+      "row": 0,
+      "firstDay": 4,
+      "weight": 3
+    },
+    {
+      "id": "s09",
+      "name": "장군령",
+      "base": 5,
+      "rule": "한도까지 채우면 +2닢",
+      "symbol": "별",
+      "col": 8,
+      "row": 0,
+      "firstDay": 5,
+      "weight": 3
+    },
+    {
+      "id": "s10",
+      "name": "용왕",
+      "base": 6,
+      "rule": "추가 조건 없이 6닢",
+      "symbol": "초승달",
+      "col": 9,
+      "row": 0,
+      "firstDay": 5,
+      "weight": 2
+    },
+    {
+      "id": "s11",
+      "name": "왕비",
+      "base": 7,
+      "rule": "추가 조건 없이 7닢",
+      "symbol": "마름모",
+      "col": 10,
+      "row": 0,
+      "firstDay": 6,
+      "weight": 2
+    },
+    {
+      "id": "s12",
+      "name": "봉황",
+      "base": 8,
+      "rule": "추가 조건 없이 8닢",
+      "symbol": "별",
+      "col": 11,
+      "row": 0,
+      "firstDay": 7,
+      "weight": 1
+    }
+  ],
+  "charms": [
+    {
+      "id": "i01",
+      "name": "달빗",
+      "cost": 10,
+      "percent": 12,
+      "condition": "초승달 둘 이상",
+      "col": 0,
+      "row": 1
+    },
+    {
+      "id": "i02",
+      "name": "연지갑",
+      "cost": 10,
+      "percent": 12,
+      "condition": "마름모 둘 이상",
+      "col": 1,
+      "row": 1
+    },
+    {
+      "id": "i03",
+      "name": "별비녀",
+      "cost": 10,
+      "percent": 12,
+      "condition": "별 둘 이상",
+      "col": 2,
+      "row": 1
+    },
+    {
+      "id": "i04",
+      "name": "옥가락지",
+      "cost": 11,
+      "percent": 10,
+      "condition": "첫 무늬와 끝 무늬가 같음",
+      "col": 3,
+      "row": 1
+    },
+    {
+      "id": "i05",
+      "name": "오색실",
+      "cost": 14,
+      "percent": 14,
+      "condition": "세 무늬를 모두 모음",
+      "col": 4,
+      "row": 1
+    },
+    {
+      "id": "i06",
+      "name": "먹빛 벼루",
+      "cost": 14,
+      "percent": 16,
+      "condition": "같은 무늬 셋 연속",
+      "col": 5,
+      "row": 1
+    },
+    {
+      "id": "i07",
+      "name": "솔잎",
+      "cost": 9,
+      "percent": 8,
+      "condition": "한도를 가득 채움",
+      "col": 6,
+      "row": 1
+    },
+    {
+      "id": "i08",
+      "name": "은방울",
+      "cost": 12,
+      "percent": 14,
+      "condition": "서로 다른 영혼 네 종류 이상",
+      "col": 7,
+      "row": 1
+    },
+    {
+      "id": "i09",
+      "name": "백자 잔",
+      "cost": 8,
+      "percent": 18,
+      "condition": "딱 세 명만 직접 담음",
+      "col": 8,
+      "row": 1
+    },
+    {
+      "id": "i10",
+      "name": "나비 노리개",
+      "cost": 10,
+      "percent": 12,
+      "condition": "같은 무늬 없이 번갈아 셋 이상",
+      "col": 9,
+      "row": 1
+    },
+    {
+      "id": "i11",
+      "name": "붉은 댕기",
+      "cost": 12,
+      "percent": 13,
+      "condition": "첫 두 무늬가 같음",
+      "col": 10,
+      "row": 1
+    },
+    {
+      "id": "i12",
+      "name": "쌍옥패",
+      "cost": 14,
+      "percent": 16,
+      "condition": "같은 종류의 넋이 둘 이상",
+      "col": 11,
+      "row": 1
+    },
+    {
+      "id": "i13",
+      "name": "닭깃",
+      "cost": 8,
+      "percent": 25,
+      "condition": "오늘 첫 인양",
+      "col": 0,
+      "row": 2
+    },
+    {
+      "id": "i14",
+      "name": "저녁 등잔",
+      "cost": 8,
+      "percent": 25,
+      "condition": "오늘 다섯 번째 인양",
+      "col": 1,
+      "row": 2
+    },
+    {
+      "id": "i15",
+      "name": "해시계",
+      "cost": 10,
+      "percent": 16,
+      "condition": "오늘 둘째 또는 넷째 인양",
+      "col": 2,
+      "row": 2
+    },
+    {
+      "id": "i16",
+      "name": "작은 주판",
+      "cost": 12,
+      "percent": 14,
+      "condition": "이번 인양 전 할당액 절반 미만",
+      "col": 3,
+      "row": 2
+    },
+    {
+      "id": "i17",
+      "name": "봉인 도장",
+      "cost": 10,
+      "percent": 20,
+      "condition": "이번 인양 전 이미 할당 달성",
+      "col": 4,
+      "row": 2
+    },
+    {
+      "id": "i18",
+      "name": "놋쇠 열쇠",
+      "cost": 9,
+      "percent": 17,
+      "condition": "남은 할당액이 1~20닢",
+      "col": 5,
+      "row": 2
+    },
+    {
+      "id": "i19",
+      "name": "풀피리",
+      "cost": 10,
+      "percent": 12,
+      "condition": "기본 2닢인 넋이 둘 이상",
+      "col": 6,
+      "row": 2
+    },
+    {
+      "id": "i20",
+      "name": "청동 거울",
+      "cost": 12,
+      "percent": 14,
+      "condition": "기본 4닢인 넋이 둘 이상",
+      "col": 7,
+      "row": 2
+    },
+    {
+      "id": "i21",
+      "name": "금관",
+      "cost": 12,
+      "percent": 10,
+      "condition": "기본 6닢 이상인 넋을 직접 담음",
+      "col": 8,
+      "row": 2
+    },
+    {
+      "id": "i22",
+      "name": "빈 부적",
+      "cost": 9,
+      "percent": 10,
+      "condition": "추가 회수 없이 넷 이상 인계",
+      "col": 9,
+      "row": 2
+    },
+    {
+      "id": "i23",
+      "name": "그물추",
+      "cost": 16,
+      "percent": 12,
+      "condition": "주변에서 두 명 이상 추가 회수",
+      "col": 10,
+      "row": 2
+    },
+    {
+      "id": "i24",
+      "name": "용의 비늘",
+      "cost": 18,
+      "percent": 15,
+      "condition": "한 번에 열 명 이상 인계",
+      "col": 11,
+      "row": 2
+    }
+  ],
+  "gear": [
+    {
+      "id": "g01",
+      "name": "큰 박",
+      "cost": [
+        20,
+        56
+      ],
+      "description": "직접 담는 한도 4 → 5 → 6명"
+    },
+    {
+      "id": "g02",
+      "name": "동심결",
+      "cost": [
+        22,
+        58
+      ],
+      "description": "같은 무늬 셋 연속이면 주변 넋 +2 → +4명"
+    },
+    {
+      "id": "g03",
+      "name": "삼색 댕기",
+      "cost": [
+        22,
+        58
+      ],
+      "description": "세 무늬가 다 있으면 주변 넋 +2 → +4명"
+    },
+    {
+      "id": "g04",
+      "name": "길잡이 등",
+      "cost": [
+        32,
+        66
+      ],
+      "description": "먼저 8명을 모으면 주변 넋 +2 → +4명"
+    },
+    {
+      "id": "g05",
+      "name": "도깨비 마개",
+      "cost": [
+        18,
+        38
+      ],
+      "description": "75%로 두 배, 실패 시 전원 이탈 → 절반 보호"
+    }
+  ]
+}

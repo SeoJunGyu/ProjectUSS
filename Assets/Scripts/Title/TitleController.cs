@@ -10,10 +10,11 @@ namespace AfterRiver.Presentation
 {
     public sealed class TitleController : MonoBehaviour
     {
-        private enum ScreenState { Arrival, Menu, Departure, Ledger, Settings, Storage, Quit }
+        private enum ScreenState { Arrival, Menu, Departure, Voyage, Ledger, Settings, Storage, Quit }
 
         [Header("나루터")]
         [SerializeField] private HarborOpening opening;
+        [SerializeField] private VoyageController voyage;
         [SerializeField] private GameObject arrival;
         [SerializeField] private CanvasGroup menu;
         [SerializeField] private Text hint;
@@ -41,7 +42,7 @@ namespace AfterRiver.Presentation
         [SerializeField] private AudioClip confirmSound;
 
         private TitleButton[] buttons;
-        private TitleButton lastChoice;
+        private TitleButton lastChoice, replayTutorial;
         private ScreenState state;
         private SaveService save;
         private GamePreferences applied;
@@ -51,9 +52,12 @@ namespace AfterRiver.Presentation
         private double nextSoundTime;
         private bool changingFocus;
         private bool hasStarted;
+        private ShiftController shift;
+        private ResourceRequest[] firstShiftAssets;
 
         private void Awake()
         {
+            replayTutorial = accept.CreateSibling(TitleAction.ReplayTutorial, "튜토리얼부터");
             buttons = GetComponentsInChildren<TitleButton>(true);
             sliders = GetComponentsInChildren<TitleVolumeSlider>(true);
         }
@@ -108,7 +112,13 @@ namespace AfterRiver.Presentation
         private void InitializeGame()
         {
             hasStarted = true;
+            firstShiftAssets = ShiftController.Preload();
             save = new SaveService(GetSaveDirectory());
+#if UNITY_EDITOR || DEBUG || UNITY_INCLUDE_INSTRUMENTATION
+            var args = System.Environment.GetCommandLineArgs();
+            checkPractice = !Application.isEditor && Debug.isDebugBuild &&
+                System.Array.IndexOf(args, "-checkTitle") >= 0 && System.Array.IndexOf(args, "-checkVoyage") >= 0;
+#endif
             save.LoadProfile();
             applied = save.Current.settings;
             ApplyPresentation(applied);
@@ -124,9 +134,11 @@ namespace AfterRiver.Presentation
         private static string GetSaveDirectory()
         {
 #if UNITY_EDITOR || DEBUG || UNITY_INCLUDE_INSTRUMENTATION
-            // 자동 검사는 사용자 프로필을 읽거나 쓰지 않는다.
+            // 첫 출근 체험도 자동 검사처럼 실제 기록과 분리한다.
             string[] args = System.Environment.GetCommandLineArgs();
-            if (Debug.isDebugBuild && !Application.isEditor && System.Array.IndexOf(args, "-checkTitle") >= 0)
+            bool isolated = System.Array.IndexOf(args, "-checkTitle") >= 0 ||
+                System.Array.IndexOf(args, "-previewTutorial") >= 0;
+            if (Debug.isDebugBuild && !Application.isEditor && isolated)
             {
                 int index = System.Array.IndexOf(args, "-testProfile");
                 if (index < 0 || index + 1 >= args.Length || !System.Guid.TryParse(args[index + 1], out var id))
@@ -140,10 +152,24 @@ namespace AfterRiver.Presentation
             return Application.persistentDataPath;
         }
 
+        private bool HasRun => checkPractice ? save.Current.HasVoyage :
+            save.Current.HasShift && !save.Current.shifts[0].IsExecuted;
+        private bool CanReplayTutorial => !checkPractice && save.Current.firstHaulComplete;
+        private bool checkPractice;
+
         private void RefreshTitle()
         {
-            resume.interactable = save.Current.HasVoyage;
-            slotLabel.text = save.Current.HasVoyage ? "항해 기록 있음" : "항해 기록 없음";
+            firstVoyage.SetLabel(save.Current.HasShift ? "새 출근 시작" : "첫 출근 시작");
+            slotLabel.text = save.Current.HasShift && save.Current.shifts[0].IsExecuted ? "참수 · 근무 종료" :
+                save.Current.HasVoyage ? "연습 기록 보존" : "근무 기록 없음";
+            foreach (var button in buttons)
+                if (button.Action == TitleAction.Ledger) button.SetLabel("근무 장부");
+            resume.interactable = HasRun;
+            slotLabel.gameObject.SetActive(!HasRun);
+            if (HasRun)
+            {
+                resume.GetComponentInChildren<Text>(true).color = new Color32(246, 239, 215, 255);
+            }
         }
 
         private void Update()
@@ -209,12 +235,14 @@ namespace AfterRiver.Presentation
                 lastChoice = button;
                 hint.text = button.Action switch
                 {
-                    TitleAction.Depart => "사공을 만나 첫 항해를 준비하세요.",
-                    TitleAction.Ledger => "강에서 건져 올린 기억을 확인하세요.",
+                    TitleAction.Depart => CanReplayTutorial ? "바로 시작하거나 튜토리얼부터 다시 배울 수 있습니다." :
+                        "강림에게 첫 임무를 받고 영혼을 쓸어 담으세요.",
+                    TitleAction.Continue => "마지막으로 저장한 지점부터 이어갑니다.",
+                    TitleAction.Ledger => "지금까지 인계한 넋과 오늘 품삯을 확인하세요.",
                     TitleAction.Settings => "화면과 소리, 인양 조작을 설정하세요.",
-                    TitleAction.Storage => "이 기기에 남아 있는 항해 기록을 확인하세요.",
+                    TitleAction.Storage => "이 기기에 남아 있는 근무 기록을 확인하세요.",
                     TitleAction.Quit => "나루터를 떠나 게임을 종료합니다.",
-                    _ => "진행 중인 항해가 없습니다."
+                    _ => "진행 중인 근무가 없습니다."
                 };
             }
 
@@ -252,8 +280,19 @@ namespace AfterRiver.Presentation
                 return;
             }
 
+            if (state == ScreenState.Voyage)
+            {
+                return;
+            }
+
             if (state == ScreenState.Menu)
             {
+                if (action == TitleAction.Continue || (action == TitleAction.Depart && !HasRun && !CanReplayTutorial))
+                {
+                    StartVoyage(action);
+                    return;
+                }
+
                 OpenPanel(action);
                 return;
             }
@@ -284,10 +323,105 @@ namespace AfterRiver.Presentation
                 return;
             }
 
+            if (state == ScreenState.Departure)
+            {
+                if (action == TitleAction.Accept) StartVoyage(TitleAction.Depart);
+                else if (action == TitleAction.ReplayTutorial && CanReplayTutorial) StartVoyage(action);
+                return;
+            }
+
             if (state == ScreenState.Quit && action == TitleAction.Accept)
             {
                 QuitGame();
             }
+        }
+
+        private void StartVoyage(TitleAction action)
+        {
+            bool newRun = action != TitleAction.Continue;
+#if UNITY_EDITOR || DEBUG || UNITY_INCLUDE_INSTRUMENTATION
+            // Phase 3 자동 검증 전용 프로필에서만 예전 연습을 연다.
+            if (checkPractice)
+            {
+                if (newRun && !save.SaveVoyage(AfterRiver.Practice.PracticeRules.StartNewRun(1))) return;
+                state = ScreenState.Voyage;
+                dialog.SetActive(false);
+                HideHarbor();
+                EventSystem.current.SetSelectedGameObject(null);
+                voyage.Open(save, uiSound, FinishVoyage);
+                return;
+            }
+#endif
+            if (!newRun && !save.Current.HasShift) return;
+
+            state = ScreenState.Voyage;
+            dialog.SetActive(false);
+            menu.interactable = false;
+            menu.blocksRaycasts = false;
+            EventSystem.current.SetSelectedGameObject(null);
+            uiSound.PlayOneShot(confirmSound, 0.28f);
+            StartCoroutine(EnterRiver(action));
+        }
+
+        private System.Collections.IEnumerator EnterRiver(TitleAction action)
+        {
+            if (firstShiftAssets != null)
+            {
+                foreach (var request in firstShiftAssets)
+                {
+                    if (!request.isDone)
+                    {
+                        hint.text = "강가를 불러오는 중…";
+                        yield return request;
+                    }
+                    if (request.asset != null) continue;
+                    ReturnToTitle();
+                    hint.text = "강가 자료를 불러오지 못했습니다. 다시 시도해 주세요.";
+                    firstShiftAssets = ShiftController.Preload();
+                    yield break;
+                }
+            }
+            if (shift != null && !shift.MatchesTheme(save.Current.settings.highContrast))
+            {
+                Destroy(shift.gameObject);
+                shift = null;
+            }
+            if (shift == null)
+            {
+                shift = ShiftController.Create(menu.transform.parent, hint.font, uiSound, opening);
+            }
+            if (action != TitleAction.Continue && !SaveNewShift(action))
+            {
+                ReturnToTitle();
+                hint.text = save.Error;
+                yield break;
+            }
+            opening.SetRiverMusic(true, applied.reduceMotion || !applied.transitions);
+            shift.Open(save, FinishVoyage, HideHarbor);
+            firstShiftAssets = null;
+        }
+
+        private bool SaveNewShift(TitleAction action)
+        {
+            var firstDay = shift.NewBoard();
+            if (action == TitleAction.ReplayTutorial) return save.RestartTutorial(firstDay);
+            return save.SaveShift(firstDay);
+        }
+
+        private void HideHarbor()
+        {
+            menu.gameObject.SetActive(false);
+            opening.SetLogoVisible(false);
+        }
+
+        private void FinishVoyage()
+        {
+            lastInputFrame = Time.frameCount;
+            opening.SetRiverMusic(false, applied.reduceMotion || !applied.transitions);
+            opening.SetLogoVisible(true);
+            RefreshTitle();
+            lastChoice = HasRun ? resume : firstVoyage;
+            ReturnToTitle();
         }
 
         private void OpenPanel(TitleAction action)
@@ -296,20 +430,21 @@ namespace AfterRiver.Presentation
             {
                 case TitleAction.Depart:
                     state = ScreenState.Departure;
-                    heading.text = "첫 항해";
-                    body.text = "사공   “뱃삯이 없다고? 닷새만 저 자석으로\n강바닥을 훑어.”\n\n서막과 인양 연습은 개발 중입니다.";
+                    heading.text = "새 출근 시작";
+                    body.text = CanReplayTutorial ?
+                        "새 출근을 시작하면 현재 근무 기록이 초기화됩니다.\n환경설정과 연습 기록은 유지됩니다.\n\n튜토리얼에서는 강림의 명령을 듣고 첫 인양을 연습합니다." :
+                        "지금의 근무 기록을 덮어쓰고 첫날부터 시작할까요?\n환경설정과 이전 연습 기록은 유지됩니다.";
                     break;
                 case TitleAction.Ledger:
                     state = ScreenState.Ledger;
-                    heading.text = "기억 장부";
-                    body.text = "찾은 기억   0 / 3     ·     이름표를 회수하면 기억이 열립니다.";
+                    heading.text = "근무 장부";
+                    body.text = DescribeShift();
                     break;
                 case TitleAction.Settings:
                     state = ScreenState.Settings;
                     heading.text = "환경설정";
                     settings.BeginEdit(applied, accept);
                     break;
-                case TitleAction.Continue:
                 case TitleAction.Storage:
                     state = ScreenState.Storage;
                     heading.text = "저장 파일 관리";
@@ -324,7 +459,7 @@ namespace AfterRiver.Presentation
                     return;
             }
 
-            bool canAccept = state == ScreenState.Quit || state == ScreenState.Settings;
+            bool canAccept = state == ScreenState.Quit || state == ScreenState.Settings || state == ScreenState.Departure;
             menu.interactable = false;
             menu.blocksRaycasts = false;
             bool isSettings = state == ScreenState.Settings;
@@ -335,21 +470,37 @@ namespace AfterRiver.Presentation
             var panel = (RectTransform)body.transform.parent;
             panel.sizeDelta = new Vector2(800, 460 + extraHeight);
             panel.anchoredPosition = new Vector2(240, -130 + extraHeight * 0.5f);
-            float textY = isSettings ? 395 : state == ScreenState.Ledger ? 108 : 181;
+            float textY = isSettings ? 395 : 181;
             body.rectTransform.anchoredPosition = new Vector2(30, -textY);
-            records.SetActive(state == ScreenState.Ledger);
+            records.SetActive(false);
             settings.gameObject.SetActive(isSettings);
             accept.gameObject.SetActive(canAccept);
-            accept.SetLabel(state == ScreenState.Quit ? "종료" : "적용");
+            bool chooseTutorial = state == ScreenState.Departure && CanReplayTutorial;
+            replayTutorial.gameObject.SetActive(chooseTutorial);
+            accept.SetLabel(chooseTutorial ? "바로 시작" : state == ScreenState.Quit ? "종료" :
+                state == ScreenState.Departure ? "새 출근" : "적용");
             back.SetLabel(canAccept ? "취소" : "돌아가기");
             // 확인은 왼쪽, 취소와 아니요는 오른쪽에 둔다. 단독 복귀 버튼만 중앙이다.
-            float backX = canAccept ? 404 : 304;
+            float backX = chooseTutorial ? 520 : canAccept ? 404 : 304;
+            float acceptX = chooseTutorial ? 88 : 204;
+            if (chooseTutorial)
+                ((RectTransform)replayTutorial.transform).anchoredPosition = new Vector2(304, -370);
             ((RectTransform)back.transform).anchoredPosition = new Vector2(backX, -370 - extraHeight);
-            ((RectTransform)accept.transform).anchoredPosition = new Vector2(204, -370 - extraHeight);
+            ((RectTransform)accept.transform).anchoredPosition = new Vector2(acceptX, -370 - extraHeight);
             dialog.SetActive(true);
             // 종료는 왼쪽에 두되 연속 입력으로 게임이 닫히지 않게 취소부터 선택한다.
             Focus(isSettings ? settings.SelectedTab : back);
             uiSound.PlayOneShot(confirmSound, 0.33f);
+        }
+
+        private string DescribeShift()
+        {
+            if (!save.Current.HasShift)
+                return save.Current.HasVoyage ? "이전 연습 기록은 보존됩니다.\n새 출근을 선택해 첫 임무를 받으세요." : "첫 출근 후 인계 기록이 여기에 남습니다.";
+            var shiftState = save.Current.shifts[0];
+            if (shiftState.IsExecuted)
+                return $"첫날 참수 · 품삯 {shiftState.earnings}닢 · {ShiftProgress.FirstQuota - shiftState.earnings}닢 부족";
+            return $"첫날 · 인계 {shiftState.delivered}명 · 품삯 {shiftState.earnings}닢\n남은 인양 {ShiftProgress.DailyAttempts - shiftState.actionId}회";
         }
 
         private string DescribeSave()
@@ -366,7 +517,7 @@ namespace AfterRiver.Presentation
 
             var saved = System.DateTime.Parse(save.Current.savedUtc, System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.RoundtripKind).ToLocalTime();
-            string voyage = save.Current.HasVoyage ? "저장된 항해가 있습니다." : "진행 중인 항해가 없습니다.";
+            string voyage = DescribeShift();
             return $"최근 저장    {saved:yyyy.MM.dd   HH:mm:ss}\n\n환경설정 저장 완료   ·   {voyage}";
         }
 

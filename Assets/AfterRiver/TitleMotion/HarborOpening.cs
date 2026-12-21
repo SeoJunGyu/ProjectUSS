@@ -34,6 +34,10 @@ namespace AfterRiver.Presentation
         [SerializeField] private Sprite[] sprites;
         [SerializeField] private AudioSource music;
         [SerializeField] private AudioSource ambience;
+        [SerializeField] private AudioClip riverScore;
+        private AudioSource riverMusic;
+        private float mix;
+        private float targetMix;
         [SerializeField] private AudioSource crossing;
 
         private const float PixelsPerUnit = 25f;
@@ -48,11 +52,18 @@ namespace AfterRiver.Presentation
 
         public bool HasArrived => hasArrived;
 
+        // 초상화와 타이틀이 같은 원본 프레임을 공유한다.
+        public Sprite GetReaperPose(int frame)
+        {
+            string key = "pose" + frame;
+            int index = Array.FindIndex(sequence.sprites, part => part.key == key);
+            return sprites[index];
+        }
+
         public void SetPresentation(bool muteBackground, bool muteEffects, bool reduce)
         {
-            // 정박 후 계속되는 바람과 저음은 하나의 배경이다. 입항은 일회성 효과다.
-            music.mute = ambience.mute = muteBackground;
-            crossing.mute = muteEffects;
+            music.mute = riverMusic.mute = muteBackground;
+            crossing.mute = ambience.mute = muteEffects;
             reduceMotion = reduce;
             if (reduce && isActiveAndEnabled && sequence != null)
             {
@@ -68,6 +79,31 @@ namespace AfterRiver.Presentation
             sequence = JsonUtility.FromJson<Sequence>(timeline.text);
             logoIndex = Array.FindIndex(sequence.sprites, part => part.key == "logo");
             CreateLayers();
+            riverMusic = gameObject.AddComponent<AudioSource>();
+            riverMusic.clip = riverScore;
+            riverMusic.loop = true;
+            riverMusic.playOnAwake = false;
+            riverMusic.outputAudioMixerGroup = music.outputAudioMixerGroup;
+            SetMix(0);
+        }
+
+        public void SetRiverMusic(bool playing, bool instant)
+        {
+            targetMix = playing ? 1 : 0;
+            if (playing && !riverMusic.isPlaying) riverMusic.Play();
+            if (!playing && !music.isPlaying) music.Play();
+            if (instant) SetMix(targetMix);
+        }
+
+        // 믹서의 사용자 설정은 유지하고, 장면에 따른 두 곡의 비율만 바꾼다.
+        private void SetMix(float amount)
+        {
+            mix = amount;
+            music.volume = .39f * Mathf.Sqrt(1 - mix);
+            riverMusic.volume = .31f * Mathf.Sqrt(mix);
+            ambience.volume = Mathf.Lerp(.28f, .1f, mix);
+            if (mix == 1 && music.isPlaying) music.Stop();
+            if (mix == 0 && riverMusic.isPlaying) riverMusic.Stop();
         }
 
         private void CreateLayers()
@@ -109,6 +145,8 @@ namespace AfterRiver.Presentation
 
         private void Update()
         {
+            if (mix != targetMix)
+                SetMix(Mathf.MoveTowards(mix, targetMix, Time.unscaledDeltaTime / 1.35f));
             if (reduceMotion)
             {
                 return;
@@ -142,6 +180,19 @@ namespace AfterRiver.Presentation
             // 입항을 제외하고 정박 이후의 구간만 반복한다.
             int loopLength = sequence.frames.Length - sequence.loopStart;
             return sequence.loopStart + (int)((tick - sequence.loopStart) % loopLength);
+        }
+
+        private bool hideLogo;
+
+        public void SetLogoVisible(bool visible)
+        {
+            hideLogo = !visible;
+            int frame = currentFrame;
+            if (frame >= 0)
+            {
+                currentFrame = -1;
+                ShowFrame(frame);
+            }
         }
 
         public void SkipIntro()
@@ -195,7 +246,7 @@ namespace AfterRiver.Presentation
                 int y = values[offset + 2] + (isTitle ? titleOffset.y : 0);
                 layer.transform.localPosition = new Vector3((x - 160) / PixelsPerUnit,
                     (90 - y) / PixelsPerUnit, 0);
-                layer.color = new Color32(255, 255, 255, (byte)values[offset + 3]);
+                layer.color = new Color32(255, 255, 255, hideLogo && isTitle ? (byte)0 : (byte)values[offset + 3]);
                 if (i >= visibleCount)
                 {
                     layer.enabled = true;
@@ -213,6 +264,7 @@ namespace AfterRiver.Presentation
         private void OnDisable()
         {
             music.Stop();
+            riverMusic.Stop();
             ambience.Stop();
             crossing.Stop();
             currentFrame = -1;

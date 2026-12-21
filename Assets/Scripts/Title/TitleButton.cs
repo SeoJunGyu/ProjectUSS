@@ -10,7 +10,7 @@ namespace AfterRiver.Presentation
         Skip, Depart, Continue, Ledger, Settings, Storage, Quit,
         Back, Accept, Motion = 11,
         DisplayTab, AudioTab, InputTab, Contrast, Transitions, RightClick, Numbers, EnterKey,
-        ColorPicker, Standard, Protan, Deutan, Tritan
+        ColorPicker, Standard, Protan, Deutan, Tritan, ReplayTutorial
     }
 
     public sealed class TitleButton : Button, ICancelHandler, IPointerMoveHandler
@@ -36,6 +36,16 @@ namespace AfterRiver.Presentation
             onClick.RemoveListener(NotifyClick);
             ShowFocus(false);
             base.OnDisable();
+        }
+
+        internal TitleButton CreateSibling(TitleAction newAction, string message)
+        {
+            var button = Instantiate(this, transform.parent);
+            button.name = newAction.ToString();
+            button.action = newAction;
+            button.SetLabel(message);
+            button.gameObject.SetActive(false);
+            return button;
         }
 
         public void SetLabel(string message)
@@ -111,7 +121,7 @@ namespace AfterRiver.Presentation
 
         private void ShowFocus(bool selected)
         {
-            if (highlight == null || action == TitleAction.Continue)
+            if (highlight == null || (action == TitleAction.Continue && !interactable))
             {
                 return;
             }

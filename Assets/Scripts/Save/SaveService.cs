@@ -84,13 +84,47 @@ namespace AfterRiver.Saves
                 return false;
             }
 
+            return Commit(settings, Current.progress, Current.shifts);
+        }
+
+        public bool SaveVoyage(VoyageProgress progress)
+        {
+            if ((!loaded && !LoadProfile()) || IsReadOnly)
+            {
+                return false;
+            }
+
+            return Commit(Current.settings, new[] { progress }, Current.shifts);
+        }
+
+        public bool SaveShift(ShiftProgress shift)
+        {
+            if ((!loaded && !LoadProfile()) || IsReadOnly || shift == null || !shift.IsValid()) return false;
+            return Commit(Current.settings, Current.progress, new[] { shift.Copy() });
+        }
+
+        public bool RestartTutorial(ShiftProgress firstDay)
+        {
+            if ((!loaded && !LoadProfile()) || IsReadOnly || firstDay == null || !firstDay.IsValid() ||
+                firstDay.day != 1 || firstDay.actionId != 0) return false;
+
+            // 새 강가와 튜토리얼 초기화를 한 번에 저장해 실패하면 기존 근무를 유지한다.
+            return Commit(Current.settings, Current.progress, new[] { firstDay.Copy() }, resetTutorial: true);
+        }
+
+        private bool Commit(GamePreferences settings, VoyageProgress[] progress, ShiftProgress[] shifts,
+            bool resetTutorial = false)
+        {
             var next = new PlayerProfile
             {
                 sequence = Current.sequence + 1,
                 savedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                 settings = settings,
                 record = Current.record,
-                progress = Current.progress
+                progress = progress,
+                shifts = shifts,
+                firstHaulComplete = !resetTutorial &&
+                    (Current.firstHaulComplete || (shifts.Length == 1 && shifts[0].actionId > 0))
             };
 
             string content = JsonUtility.ToJson(next, true);
@@ -182,13 +216,30 @@ namespace AfterRiver.Saves
                 return false;
             }
 
-            if (profile == null || (profile.version != 1 && profile.version != PlayerProfile.CurrentVersion))
+            if (profile == null || profile.version < 1 || profile.version > PlayerProfile.CurrentVersion)
             {
                 return false;
             }
 
             // 구 버전의 네 번째 탭은 화면 탭으로 연결하되 파일 검증은 원본 값으로 한다.
             string expected = JsonUtility.ToJson(profile, true).Replace("\r\n", "\n");
+            if (profile.version < 5 && !content.Contains("\"firstHaulComplete\""))
+            {
+                expected = expected.Replace(",\n    \"firstHaulComplete\": false", "");
+            }
+
+            // v1~3 원본의 필드 검사를 유지하고, 기존 연습 진행과 새 강가를 별도로 보존한다.
+            if (profile.version < 4 && !content.Contains("\"shifts\""))
+            {
+                profile.shifts = Array.Empty<ShiftProgress>();
+                int end = expected.LastIndexOf(",\n    \"shifts\":", StringComparison.Ordinal);
+                if (end < 0) return false;
+                expected = expected.Substring(0, end) + "\n}";
+            }
+            if (profile.shifts == null || profile.shifts.Length > 1 ||
+                (profile.HasShift && (profile.version < 4 || profile.shifts[0] == null || !profile.shifts[0].IsValid())))
+                return false;
+
             if (profile.version == 2 && profile.settings.lastTab == 3)
             {
                 profile.settings.lastTab = 0;
@@ -207,7 +258,9 @@ namespace AfterRiver.Saves
             {
                 VoyageProgress voyage = profile.progress[0];
                 if (voyage.voyageId <= 0 || voyage.actionId < 0 || voyage.step < 1 ||
-                    voyage.night < 1 || voyage.night > 5)
+                    voyage.night < 1 || voyage.night > 5 || voyage.step > 8 ||
+                    voyage.selectedColumn < -1 || voyage.selectedColumn > 2 ||
+                    voyage.mass < 0 || voyage.basePrice < 0 || voyage.bonusHalfSteps < 0)
                 {
                     return false;
                 }
@@ -223,8 +276,25 @@ namespace AfterRiver.Saves
                 }
 
                 expected = expected.Replace(",\n        \"colorVision\": 0", "");
-                profile.version = PlayerProfile.CurrentVersion;
             }
+
+            if (profile.version < 3 && profile.HasVoyage && !content.Contains("\"selectedColumn\""))
+            {
+                // 이전 저장 형식은 night 뒤에 연습 짐과 선택 칸이 없었다.
+                int start = expected.IndexOf(",\n            \"selectedColumn\"", StringComparison.Ordinal);
+                if (start < 0)
+                {
+                    return false;
+                }
+                int end = expected.IndexOf("\n        }", start, StringComparison.Ordinal);
+                expected = expected.Remove(start, end - start);
+                profile.progress[0].selectedColumn = -1;
+            }
+
+            // 이전 버전에서 이미 인계까지 해 본 플레이어에게는 안내를 반복하지 않는다.
+            if (profile.version < 5)
+                profile.firstHaulComplete = profile.HasShift && profile.shifts[0].actionId > 0;
+            profile.version = PlayerProfile.CurrentVersion;
 
             return content.Trim().Replace("\r\n", "\n") == expected;
         }

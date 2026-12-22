@@ -36,7 +36,12 @@ namespace AfterRiver.Presentation
         private string savedResult, savedFormula;
         private int savedLit;
 #endif
-        public ShiftProgress NewBoard() => rules.StartDay(Environment.TickCount & int.MaxValue);
+        public ShiftProgress NewBoard(bool tutorial)
+        {
+            // 새 출근 때만 시드를 고른다. 이어하기는 저장된 난수 상태를 그대로 쓴다.
+            int seed = Guid.NewGuid().GetHashCode() & int.MaxValue;
+            return rules.StartRun(seed, tutorial);
+        }
 
         public static ShiftController Create(Transform parent, Font gameFont, AudioSource sound, HarborOpening harbor)
         {
@@ -70,7 +75,11 @@ namespace AfterRiver.Presentation
             preview = false;
             charms = state.equipped;
             ResetStall();
-            lastResult = "";
+            lastResult = lastFormula = "";
+            lastLit = 0;
+            result = default;
+            stamping = inked = credited = walletShown = false;
+            sealDust.SetActive(false);
             hasOrder = state.orderPending;
             if (state.report == ReportStage.Market) marketRules.RestoreStock(state);
             pausePanel.SetActive(false);
@@ -432,12 +441,17 @@ namespace AfterRiver.Presentation
 
         private void Cancel()
         {
+            result = default;
+            ReturnToBoard();
+            if (!IsFirstHaul) guide.text = "인양을 취소했습니다. 기회는 그대로입니다.";
+        }
+
+        private void ReturnToBoard()
+        {
             inputFrame = Time.frameCount;
             step = Step.Ready;
-            result = default;
             rules.Clear();
             ShowBoard();
-            if (!IsFirstHaul) guide.text = "인양을 취소했습니다. 기회는 그대로입니다.";
         }
 
         private void SetSoul(int i, int id)

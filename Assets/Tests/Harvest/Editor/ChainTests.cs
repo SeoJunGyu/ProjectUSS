@@ -116,7 +116,9 @@ namespace AfterRiver.Tests
             state.report = ReportStage.Settled;
             state.earnings = 70;
             state.wallet = 34;
-            var purchased = shop.Purchase(shop.Enter(state), 25);
+            var market = shop.Enter(state);
+            if (System.Array.IndexOf(market.stock, 25) < 0) market.stock[3] = 25;
+            var purchased = shop.Purchase(market, 25);
             Assert.AreEqual(19, purchased.wallet);
             Assert.AreEqual(25, shop.StartTomorrow(purchased).equipped[0]);
             Assert.IsFalse(MarketRules.CanSell(26, 1));

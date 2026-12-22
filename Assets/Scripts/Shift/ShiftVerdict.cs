@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using AfterRiver.Saves;
 
 namespace AfterRiver.Presentation
 {
@@ -10,7 +11,7 @@ namespace AfterRiver.Presentation
         private RawImage slash;
         private Texture2D bladeTrail;
         private RawImage aura, judge;
-        private Text decree, endingRank;
+        private Text decree, endingRank, nextRunHint;
         private readonly RawImage[] ashes = new RawImage[26];
         private float endingTime;
         private bool cut;
@@ -31,11 +32,13 @@ namespace AfterRiver.Presentation
             slash = Art(stage, bladeTrail, 640, 378, 2, 112);
             slash.rectTransform.localRotation = Quaternion.Euler(0, 0, 13);
             decree = Label(stage, "Decree", "", 640, 72, 1170, 25, Gold, 64);
-            recordPanel = Frame(stage, "Record", 640, 504, 872, 364).gameObject.AddComponent<CanvasGroup>();
+            recordPanel = Frame(stage, "Record", 640, 506, 872, 388).gameObject.AddComponent<CanvasGroup>();
             var panel = recordPanel.transform;
             endingRank = Label(panel, "SentenceHeading", "", 436, 62, 760, 44, Gold, 84);
             Box(panel, "Rule", 436, 114, 760, 2, new Color32(150, 110, 69, 255));
-            deficit = Label(panel, "Shortfall", "", 436, 194, 820, 21, paper, 148);
+            deficit = Label(panel, "Shortfall", "", 436, 179, 820, 21, paper, 118);
+            nextRunHint = Label(panel, "NextRunHint", "", 436, 255, 828, 18, Mint, 52);
+            Label(panel, "RunReset", "다시 출근하면 첫날부터 시작합니다. 명전·장비·물품은 초기화됩니다.", 436, 353, 842, 16, quiet);
             ButtonAt(panel, "RestartShift", "다시 출근", 284, 304, 256, RestartShift);
             ButtonAt(panel, "LeaveVerdict", "타이틀로", 588, 304, 256, Exit);
             replayOrder = ButtonAt(stage, "ReplayEnding", "다시 보기", 1142, 42, 180, StartFirstCommand).transform.parent.gameObject;
@@ -89,10 +92,13 @@ namespace AfterRiver.Presentation
             endingRank.text = win ? "수석 차사 임명" : "참수";
             endingRank.color = win ? Gold : Danger;
             decree.text = win ? "" : "강림차사    「 한 닢이라도 모자라면 목을 벤다고 했을 터. 」";
-            string reason = state.Remaining == 0 ? "인양 기회 소진" : "할당 미달 보고";
+            string totals = $"누적 인계 {state.TotalDelivered}명   ·   납부 {state.TotalPaid}닢   ·   잔액 {state.wallet}닢";
             deficit.text = win ?
-                $"7일 완주   ·   인계 {state.TotalDelivered}명   ·   납부 {state.TotalPaid}닢\n마지막 순수입 {state.NetIncome}닢    /    보유 {state.wallet}닢\n당신의 새 이름이 명부에 새겨졌다.   강림차사." :
-                $"{day}일차   ·   {reason}   ·   {state.Shortfall}닢 부족\n오늘 품삯 {state.earnings}닢    /    할당 {state.Quota}닢    /    인양 {state.actionId}회\n명부에서 이름이 지워졌다. 다시 출근하면 첫날부터 시작한다.";
+                $"7일 완주   ·   마지막 순수입 {state.NetIncome}닢\n{totals}\n당신의 새 이름이 명부에 새겨졌다.   강림차사." :
+                $"{day}일차   ·   {state.ExecutionReason}   ·   {state.Shortfall}닢 부족\n오늘 품삯 {state.earnings} / {state.Quota}닢   ·   인양 {state.actionId} / {ShiftProgress.DailyAttempts}회\n{totals}";
+            nextRunHint.text = win ? "다음 출근에는 강가의 넋과 첫 장터의 뒤 세 물품이 달라집니다." :
+                state.Remaining > 0 ? $"남은 인양 {state.Remaining}회   ·   다음에는 오늘 할당을 채운 뒤 보고하세요." :
+                "한 병에 넋을 가득 담고, 놓기 전에 예상 품삯을 확인하세요.";
             if (win)
             {
                 StartFirstCommand();
@@ -172,8 +178,7 @@ namespace AfterRiver.Presentation
         private void RestartShift()
         {
             if (!closing || !recordPanel.interactable || inputFrame == Time.frameCount) return;
-            var next = NewBoard();
-            next.orderPending = true;
+            var next = NewBoard(!service.Current.firstHaulComplete);
             if (!SaveProgress(next)) return;
             StopSound();
             Open(service, returnToTitle, null);

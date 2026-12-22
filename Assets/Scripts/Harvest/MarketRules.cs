@@ -6,6 +6,7 @@ namespace AfterRiver.Harvest
     public sealed class MarketRules
     {
         public const int RefreshCost = 4;
+        private static readonly int[] firstOffers = { 1, 2, 7 };
         private readonly FerryTable data;
         private readonly HaulRules hauls;
 
@@ -94,7 +95,7 @@ namespace AfterRiver.Harvest
             int filled = 0;
             if (first)
             {
-                foreach (int id in new[] { 1, 2, 7, 25 })
+                foreach (int id in firstOffers)
                     if (Array.IndexOf(state.equipped, id) < 0) row[filled++] = id;
             }
             // 남은 후보에서 하나씩 빼므로 재추첨 반복 없이 여섯 칸이 채워진다.

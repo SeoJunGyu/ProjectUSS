@@ -138,6 +138,14 @@ namespace AfterRiver.Harvest
             throw new FormatException("영혼 가중치 오류");
         }
 
+        public ShiftProgress StartRun(int seed, bool tutorial)
+        {
+            var first = StartDay(seed);
+            first.orderPending = true;
+            first.tutorialRun = tutorial;
+            return first;
+        }
+
         public ShiftProgress StartDay(int seed, int day = 1)
         {
             if (day < 1 || day > data.quotas.Length) throw new ArgumentOutOfRangeException(nameof(day));

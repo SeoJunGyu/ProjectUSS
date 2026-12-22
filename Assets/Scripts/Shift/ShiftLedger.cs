@@ -199,7 +199,7 @@ namespace AfterRiver.Presentation
             if (step != Step.Report || state.report != ReportStage.Review || inputFrame == Time.frameCount) return;
             if (!SaveReport(ReportCommand.Cancel)) return;
             ledger.gameObject.SetActive(false);
-            Cancel();
+            ReturnToBoard();
         }
 
         private void ConfirmReport()
@@ -209,7 +209,7 @@ namespace AfterRiver.Presentation
             if (state.IsExecuted)
             {
                 ledger.gameObject.SetActive(false);
-                Cancel();
+                ReturnToBoard();
                 return;
             }
             // 확정은 이미 저장됐다. 이후에는 연출만 진행하며 이어하기에서 재생하지 않는다.

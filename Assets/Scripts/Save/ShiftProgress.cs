@@ -60,6 +60,8 @@ namespace AfterRiver.Saves
         public const int FirstQuota = 36;
         public bool IsExecuted => report == ReportStage.Executed ||
             (actionId == DailyAttempts && earnings < Quota);
+        public string ExecutionReason => !IsExecuted ? "" : Remaining == 0 ? "인양 기회 소진" :
+            actionId == 0 ? "인양 없이 업무 보고" : "할당 미달 조기 보고";
         public bool CanHaul => report == ReportStage.River && actionId < DailyAttempts;
         public int Remaining => DailyAttempts - actionId;
         public int Shortfall => Math.Max(0, Quota - earnings);

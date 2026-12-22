@@ -408,9 +408,7 @@ namespace AfterRiver.Presentation
 
         private bool SaveNewShift(TitleAction action)
         {
-            var firstDay = shift.NewBoard();
-            firstDay.orderPending = true;
-            firstDay.tutorialRun = !save.Current.firstHaulComplete || action == TitleAction.ReplayTutorial;
+            var firstDay = shift.NewBoard(!save.Current.firstHaulComplete || action == TitleAction.ReplayTutorial);
             if (action == TitleAction.ReplayTutorial) return save.RestartTutorial(firstDay);
             return save.SaveShift(firstDay);
         }
@@ -512,7 +510,8 @@ namespace AfterRiver.Presentation
             if (shiftState.report == ReportStage.Market)
                 return $"{shiftState.day}일차 장터 · 보유 {shiftState.wallet}닢 · 장착 {shiftState.equipped.Length}개";
             if (shiftState.IsExecuted)
-                return $"{shiftState.day}일차 참수 · 품삯 {shiftState.earnings}닢 · {shiftState.Quota - shiftState.earnings}닢 부족";
+                return $"{shiftState.day}일차 참수 · {shiftState.ExecutionReason} · {shiftState.Shortfall}닢 부족\n" +
+                    $"누적 인계 {shiftState.TotalDelivered}명 · 납부 {shiftState.TotalPaid}닢 · 잔액 {shiftState.wallet}닢";
             if (shiftState.report == ReportStage.Settled)
                 return $"{shiftState.day}일차 정산 완료 · 납부 {shiftState.Quota}닢 · 순수입 {shiftState.NetIncome}닢 · 보유 {shiftState.wallet}닢";
             if (shiftState.report == ReportStage.Review)

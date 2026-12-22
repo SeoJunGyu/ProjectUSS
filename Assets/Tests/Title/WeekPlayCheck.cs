@@ -100,8 +100,111 @@ namespace AfterRiver.Tests
             }
         }
 
+        private IEnumerator CheckRetry()
+        {
+            yield return Click("Depart");
+            yield return new WaitForSecondsRealtime(3.3f);
+            yield return Click("SkipStory");
+            yield return new WaitForSecondsRealtime(1.14f);
+            var start = ReadShift();
+            yield return Click("ShiftReport");
+            yield return new WaitForSecondsRealtime(.55f);
+            yield return Click("ConfirmReport");
+            yield return Press(Key.Space);
+            Check(Read("Shortfall").Contains("인양 없이 업무 보고") && ReadShift().Shortfall == 36, "No haul");
+            yield return Capture("NoHaul");
+            yield return Click("RestartShift");
+            yield return new WaitForSecondsRealtime(3.1f);
+            var retry = ReadShift();
+            Check(retry.tutorialRun && retry.orderPending && retry.randomState != start.randomState, "New first lesson");
+            yield return Click("SkipStory");
+            yield return new WaitForSecondsRealtime(1.15f);
+            Check(GameObject.Find("FirstHaulFocus") != null, "Unfinished tutorial preserved");
+            yield return MoveBottle(164, true);
+            yield return MoveBottle(572, false);
+            float timeout = Time.realtimeSinceStartup + 5;
+            while (GameObject.Find("Receipt") == null && Time.realtimeSinceStartup < timeout) yield return null;
+            Check(Read("Receipt").Contains("+" + ReadShift().earnings + "닢"), "Receipt matches saved pay");
+            yield return Capture("RetryReceipt");
+            for (int i = 0; i < 4; i++)
+            {
+                yield return MoveBottle(164, true);
+                yield return MoveBottle(164, false);
+                yield return Press(Key.Space);
+            }
+            yield return Press(Key.Space);
+            Check(Read("Shortfall").Contains("인양 기회 소진") && ReadShift().IsExecuted, "Second failure");
+            yield return Capture("NoAttempts");
+            yield return Click("RestartShift");
+            yield return new WaitForSecondsRealtime(3.15f);
+            Check(!ReadShift().tutorialRun && ReadShift().orderPending && ReadShift().actionId == 0, "Second restart");
+            yield return Click("SkipStory");
+            yield return new WaitForSecondsRealtime(1.1f);
+            Check(GameObject.Find("FirstHaulFocus") == null && GameObject.Find("Sentence") == null &&
+                GameObject.Find("Receipt") == null && Read("ShiftPay").Contains("0 / 36"), "Clean free play");
+            yield return Capture("NextRun");
+        }
+
+        private IEnumerator CheckClearedRestart()
+        {
+            var original = JsonUtility.FromJson<PlayerProfile>(File.ReadAllText(ShiftFile()));
+            yield return Click("SkipEnding");
+            yield return new WaitForSecondsRealtime(1.05f);
+            yield return Capture("RunSummary");
+            yield return Click("RestartShift");
+            yield return new WaitForSecondsRealtime(3.2f);
+            var reset = JsonUtility.FromJson<PlayerProfile>(File.ReadAllText(ShiftFile()));
+            var run = reset.shifts[0];
+            Check(reset.sequence == original.sequence + 1 && reset.settings.Equals(original.settings) &&
+                run.equipped.Length == 0 && run.stock.Length == 0 && run.wallet == 0 &&
+                run.day == 1 && run.Slots == 4 && run.Capacity == 4 && run.TotalPaid == 0 &&
+                run.TotalDelivered == 0 && run.earnings == 0 && !run.repeatBottleChoice && !run.lastBottleOpen &&
+                run.orderPending && !run.dailyStoryRead && !run.briefingPending && !run.promotionPending &&
+                !run.IsChoosing && !run.restocked && System.Array.TrueForAll(run.gearLevels, level => level == 0),
+                "One clean restart preserving settings");
+            yield return Click("SkipStory");
+            yield return new WaitForSecondsRealtime(1.12f);
+            yield return Click("ShiftReport");
+            yield return new WaitForSecondsRealtime(.52f);
+            yield return Click("ConfirmReport");
+            yield return Press(Key.Space);
+            Check(ReadShift().IsExecuted && ReadShift().Shortfall == 36, "Failure after promotion");
+            yield return Click("LeaveVerdict");
+            yield return new WaitForSecondsRealtime(.95f);
+            yield return Click("Ledger");
+            yield return Capture("LastRunLedger");
+        }
+
+        private IEnumerator CompareGear(bool same)
+        {
+            yield return Click("Forge");
+            yield return Click(same ? "Upgrade1" : "Upgrade2");
+            yield return new WaitForSecondsRealtime(.48f);
+            yield return Click("ForgeBack");
+            yield return Click("Tomorrow");
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return SkipDailyTales();
+            yield return Click("StartHauling");
+            var start = ReadShift();
+            Check(start.wallet == 18 && start.gearLevels[same ? 1 : 2] == 1, "Identical cost");
+            yield return MoveBottle(164, true);
+            yield return MoveBottle(572, true);
+            yield return Capture(same ? "Triple" : "ThreeSigns");
+            yield return MoveBottle(572, false);
+            yield return Press(Key.Space);
+            var after = ReadShift();
+            Check(after.delivered == (same ? 6 : 4), "First row compares gear");
+            Debug.Log("[Week] same=" + same + " row=" + string.Join(",", new System.ArraySegment<int>(start.souls,0,8)) +
+                " pay=" + after.earnings + " souls=" + after.delivered);
+        }
+
         private IEnumerator CheckWeek(string stage)
         {
+            if (stage == "weekRetry")
+            {
+                yield return CheckRetry();
+                yield break;
+            }
             if (stage == "weekTitleReplay")
             {
                 yield return CheckEndingFromTitle();
@@ -114,6 +217,23 @@ namespace AfterRiver.Tests
             }
             yield return Click("Continue");
             yield return new WaitForSecondsRealtime(1.8f);
+            if (stage == "weekFinish")
+            {
+                yield return Click("ConfirmReport");
+                yield return new WaitForSecondsRealtime(3.26f);
+                Check(ReadShift().IsCleared && GameObject.Find("FirstCommand") != null, "Exit during appointment");
+                yield break;
+            }
+            if (stage == "weekRestart")
+            {
+                yield return CheckClearedRestart();
+                yield break;
+            }
+            if (stage == "weekTriple" || stage == "weekThree")
+            {
+                yield return CompareGear(stage == "weekTriple");
+                yield break;
+            }
             if (stage == "weekFilmEnding")
             {
                 yield return FilmEnding();

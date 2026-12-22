@@ -193,7 +193,8 @@ namespace AfterRiver.Presentation
                 item.rectTransform.anchoredPosition = At(62, 26);
                 item.transform.localScale = Vector3.one;
             }
-            Cancel();
+            // 직전 인양 결과는 영수증과 마지막 할당 달성 판정에 필요하다.
+            ReturnToBoard();
             if (closing) return;
             if (!preview && state.report == AfterRiver.Saves.ReportStage.Review)
             {

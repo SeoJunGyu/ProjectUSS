@@ -138,7 +138,7 @@ namespace AfterRiver.Tests
 
         private IEnumerator Watchdog()
         {
-            bool profiling = System.Array.Exists(System.Environment.GetCommandLineArgs(), x => x.StartsWith("weekPerf"));
+            bool profiling = System.Array.Exists(System.Environment.GetCommandLineArgs(), x => x.StartsWith("weekPerf") || x == "weekRun");
             yield return new WaitForSecondsRealtime(profiling ? 210 : 110);
             Debug.LogError("[Title] Timed out");
             Application.Quit(3);
@@ -153,7 +153,7 @@ namespace AfterRiver.Tests
             foreach (AudioSource source in opening.GetComponents<AudioSource>())
             {
                 var group = source.outputAudioMixerGroup;
-                bool score = source.clip.name == "HarborSong" || source.clip.name == "CrossingSong";
+                bool score = source.clip.name is "HarborSong" or "CrossingSong" or "Judgment" or "MarketSong";
                 Check(group.audioMixer == mixer && group.name == (score ? "BGM" : "SFX"), source.clip.name);
                 Check(source.mute == (master * (score ? music : effects) == 0), "Mute " + source.clip.name);
                 if (source.loop && source.volume > 0 && AudioSettings.dspTime > 0.3)

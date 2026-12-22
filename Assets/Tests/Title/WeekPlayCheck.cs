@@ -48,19 +48,25 @@ namespace AfterRiver.Tests
             }
             yield return AtScene(3.66f, "SevenSeals");
             yield return AtScene(7.64f, "LastEdict");
-            yield return AtScene(12.51f, "Departing");
-            yield return AtScene(17f, "ChangingSeats");
-            yield return AtScene(21.06f, "NextArrival");
-            yield return AtScene(24.14f, "ChiefSpeaks");
+            yield return AtScene(14.03f, "NameInBottle");
+            Check(Read("FinalWords").Contains("내 이름"), "Appointment releases name");
+            yield return AtScene(17.13f, "MotherCalls");
+            Check(Read("FinalWords").Contains("무진아"), "Mother recognizes Mujin");
+            yield return AtScene(20.42f, "AnswersMother");
+            Check(Read("SpeakerBefore") == "무진" && Read("FinalWords").Contains("어머니"), "Freed ferryman");
+            yield return AtScene(22.51f, "Departing");
+            yield return AtScene(27.0f, "ChangingSeats");
+            yield return AtScene(31.06f, "NextArrival");
+            yield return AtScene(34.14f, "ChiefSpeaks");
             Check(Read("SpeakerBefore") == "수석 차사" && Read("FinalWords") == "고개를 들어라.", "Chief speaks first");
-            yield return AtScene(26.36f, "ChangingName");
+            yield return AtScene(36.36f, "ChangingName");
             Check(GameObject.Find("RedScarf") != null && GameObject.Find("Robes") != null, "Two portraits overlap");
-            yield return AtScene(28.85f, "NewGangrim");
+            yield return AtScene(38.85f, "NewGangrim");
             Check(Read("SpeakerAfter") == "강림차사" && GameObject.Find("RedScarf") == null, "Identity transferred");
             Check(Read("FinalWords") == "고개를 들어라. 네 이름이 이 명부에 보이느냐.", "Opening command");
-            yield return AtScene(30f, "PassGourd");
-            yield return AtScene(33.65f, "FirstDayAgain");
-            yield return AtScene(36.75f, "NewRecord");
+            yield return AtScene(40.0f, "PassGourd");
+            yield return AtScene(43.65f, "FirstDayAgain");
+            yield return AtScene(46.75f, "NewRecord");
             Check(Read("Shortfall").Contains("720닢") && Read("SentenceHeading") == "수석 차사 임명", "Final ledger");
             yield return Click("ReplayEnding");
             yield return new WaitForSecondsRealtime(2.1f);
@@ -198,8 +204,19 @@ namespace AfterRiver.Tests
                 " pay=" + after.earnings + " souls=" + after.delivered);
         }
 
+        private IEnumerator ReadEncounter(string place)
+        {
+            Check(Read("Speaker") == place, "Place before spirit " + place);
+            yield return Click("DialoguePanel");
+            Check(Read("Dialogue").Contains("\n"), "Encounter revealed");
+            yield return new WaitForSecondsRealtime(.5f);
+            yield return Capture("Encounter" + ReadShift().day);
+            yield return Click("BeginShift");
+        }
+
         private IEnumerator CheckFirstTales()
         {
+            yield return ReadEncounter("뱃전");
             foreach (string name in new[] { "달토끼", "갓선비" })
             {
                 Check(Read("Speaker") == name && Read("Chapter").StartsWith("1일차"), "First appearance " + name);
@@ -233,6 +250,11 @@ namespace AfterRiver.Tests
                 yield return CheckStorage(stage);
                 yield break;
             }
+            if (stage == "weekLantern")
+            {
+                yield return CheckLanternUI();
+                yield break;
+            }
             if (stage == "weekFirstSouls")
             {
                 yield return Click("Depart");
@@ -259,11 +281,46 @@ namespace AfterRiver.Tests
             }
             if (stage == "weekRun")
             {
-                yield return WorkSevenDays();
+                yield return WorkFortnight();
                 yield break;
             }
             yield return Click("Continue");
             yield return new WaitForSecondsRealtime(1.8f);
+            if (stage == "weekGoods")
+            {
+                yield return Capture("LateItems");
+                Check(ReadShift().stock[5] == 42, "Late stock");
+                yield return Click("Buy2");
+                yield return new WaitForSecondsRealtime(.7f);
+                Check(ReadShift().equipped[4] == 39 && ReadShift().wallet == 228, "Risk item price");
+                yield break;
+            }
+            if (stage == "weekRisk")
+            {
+                yield return new WaitForSecondsRealtime(1.6f);
+                yield return Click("BeginShift");
+                yield return Capture("OarClue");
+                yield return Click("BeginShift");
+                yield return Click("DialoguePanel");
+                yield return new WaitForSecondsRealtime(.6f);
+                Check(Read("Speaker") == "연화령" && Read("Dialogue").Contains("무진"), "Recovered name");
+                yield return Capture("LightStory");
+                yield return SkipDailyTales();
+                yield return Click("StartHauling");
+                yield return MoveBottle(164, true);
+                yield return MoveBottle(844, true);
+                yield return Capture("RiskPreview");
+                yield return MoveBottle(844, false);
+                yield return Capture("RiskChoice");
+                var bottle = ReadShift();
+                var planner = new HaulRules(JsonUtility.FromJson<FerryTable>(Resources.Load<TextAsset>("FirstShift/Ferry").text));
+                var keep = planner.Choose(bottle, false);
+                Check(keep.itemLoss == 35 && keep.trialLoss == 0, "Risk penalties");
+                yield return Click("KeepBottle");
+                yield return Press(Key.Space);
+                Check(ReadShift().earnings == keep.Pay, "Risk payment");
+                yield break;
+            }
             if (stage == "weekFinish")
             {
                 yield return Click("ConfirmReport");
@@ -309,6 +366,7 @@ namespace AfterRiver.Tests
                 Check(ReadShift().wallet == 30 && ReadShift().equipped[1] == 2, "One exchange");
                 yield return Click("Tomorrow");
                 yield return new WaitForSecondsRealtime(1.95f);
+                yield return ReadEncounter("나루터");
                 string[] names = { "꽃각시", "연화령" };
                 foreach (string soul in names)
                 {
@@ -375,13 +433,63 @@ namespace AfterRiver.Tests
                 Check(ReadShift().IsChoosing && !ReadShift().repeatBottleChoice, "Ask again");
                 yield break;
             }
+            if (stage == "weekFlow" || stage == "weekLoop")
+            {
+                var game = FindAnyObjectByType<AfterRiver.Presentation.ShiftController>();
+                yield return MoveBottle(164, true);
+                yield return MoveBottle(572, false);
+                if (stage == "weekLoop")
+                {
+                    var start = ReadShift();
+                    yield return Press(Key.Space);
+                    var later = ReadShift();
+                    Check(later.actionId == 1 && later.delivered > start.delivered, "Skip keeps chain running");
+                    float timeout = Time.realtimeSinceStartup + 4;
+                    while (!game.ChargingChain && Time.realtimeSinceStartup < timeout) yield return null;
+                    Check(game.ChargingChain && game.VisibleWave == 10, "Charge at tenth wave");
+                    yield return Capture("LongChain");
+                    yield return Press(Key.Escape);
+                    Check(game.ChainArtAtRest, "Clean up interrupted charge");
+                    Check(ReadShift().earnings == later.earnings && Read("ChainTitle") == "", "Bank chain");
+                    yield return MoveBottle(164, true);
+                    yield return MoveBottle(572, false);
+                    Check(ReadShift().actionId == 2, "Continue playing after banking");
+                    yield break;
+                }
+                foreach (int wave in new[] { 3, 4, 5, 9, 10, 15, 17 })
+                {
+                    if (wave % 5 == 0)
+                    {
+                        float timeout = Time.realtimeSinceStartup + 9;
+                        while (!game.ChargingChain && Time.realtimeSinceStartup < timeout) yield return null;
+                        Check(game.ChargingChain && game.VisibleWave == wave, "Windup " + wave);
+                    }
+                    Check(game.HasChainCall(wave), "Chain sound " + wave);
+                    float deadline = Time.realtimeSinceStartup + 14;
+                    while (!Read("ChainTitle").StartsWith(wave + "연쇄") && Time.realtimeSinceStartup < deadline)
+                        yield return null;
+                    Check(Read("ChainTitle").StartsWith(wave + "연쇄"), "Wave " + wave);
+                    yield return Capture("Wave" + wave);
+                }
+                yield return new WaitForSecondsRealtime(2);
+                var paid = ReadShift();
+                Check(paid.delivered == 96 && paid.earnings == 242 && paid.actionId == 1, "Natural end");
+                Check(Read("ChainTitle") == "", "No ongoing wave");
+                Check(game.ChainArtAtRest, "Natural finish resets burst");
+                yield return Capture("WaveEnd");
+                yield break;
+            }
             if (stage == "weekCalm")
             {
                 yield return MoveBottle(164, true);
                 yield return MoveBottle(572, false);
-                yield return new WaitForSecondsRealtime(3.35f);
+                yield return new WaitForSecondsRealtime(7.1f);
+                Check(Read("ChainTitle") != "", "Automatic continuation with reduced motion");
+                var game = FindAnyObjectByType<AfterRiver.Presentation.ShiftController>();
+                Check(game.ChainArtAtRest && game.HasChainCall(game.VisibleWave), "Sound without moving effects");
+                yield return Press(Key.Escape);
                 var paid = ReadShift();
-                Check(paid.delivered == 20 && paid.earnings == 57 && paid.actionId == 1, "Reduced motion payout");
+                Check(paid.delivered == 130 && paid.earnings == 407 && paid.actionId == 1, "Reduced motion payout");
                 Check(Read("ChainTitle") == "", "No ongoing wave");
                 yield return Capture("CalmResult");
                 yield break;
@@ -390,13 +498,18 @@ namespace AfterRiver.Tests
             {
                 yield return MoveBottle(164, true);
                 yield return MoveBottle(844, false);
-                Check(Read("Payout1").Contains("70명") && Read("Payout1").Contains("195닢"), "Forecast includes three calls");
+                var planner = new HaulRules(JsonUtility.FromJson<FerryTable>(Resources.Load<TextAsset>("FirstShift/Ferry").text));
+                var bottle = ReadShift();
+                var forecast = planner.Choose(bottle, true);
+                Check(Read("Payout1").Contains(forecast.collected + "명") && Read("Payout1").Contains(forecast.Pay + "닢"), "Forecast includes chain");
                 yield return Capture("CorkChain");
                 yield return Click("OpenBottle");
                 yield return new WaitForSecondsRealtime(1.44f);
                 yield return Press(Key.Space);
                 var current = ReadShift();
-                Check(current.delivered == 70 && current.earnings == 195 && current.actionId == 1, "Double then chain");
+                var expected = planner.Resolve(bottle, forecast);
+                if (forecast.Continues) expected = planner.ContinueChain(expected, forecast, out _);
+                Check(current.delivered == expected.delivered && current.earnings == expected.earnings && current.actionId == 1, "Double then chain");
                 yield return Capture("ChainSkip");
                 yield break;
             }
@@ -424,11 +537,12 @@ namespace AfterRiver.Tests
                 yield return new WaitForSecondsRealtime(1.14f);
                 yield return Capture("Echo3");
                 yield return new WaitForSecondsRealtime(2.19f);
+                yield return Press(Key.Escape);
                 yield return Capture("EchoResult");
                 Check(ReadShift().earnings == saved.earnings && ReadShift().actionId == 1, "One payment");
                 yield return MoveBottle(164, true);
                 yield return MoveBottle(572, false);
-                yield return Press(Key.Space);
+                yield return Press(Key.Escape);
                 Check(ReadShift().actionId == 2 && GameObject.Find("ShiftReport") != null, "Skip and restore");
                 yield break;
             }
@@ -533,17 +647,18 @@ namespace AfterRiver.Tests
         }
 
         // 검증 프로필의 공개된 판만 읽어, 가로로 드래그할 수 있는 구간 중 가장 큰 값을 고른다.
-        private IEnumerator WorkSevenDays()
+        private IEnumerator WorkFortnight()
         {
             var table = JsonUtility.FromJson<FerryTable>(Resources.Load<TextAsset>("FirstShift/Ferry").text);
             var planner = new HaulRules(table);
-            yield return Click("Depart");
+            int paidTotal = 0;
+            yield return Click("Continue");
             yield return new WaitForSecondsRealtime(3.4f);
             yield return Click("SkipStory");
             yield return new WaitForSecondsRealtime(1.26f);
             int[] upgrades = { 1, 0, 2, 3, 1, 2, 0, 3 };
             int index = 0;
-            for (int day = 1; day <= 7; day++)
+            for (int day = 1; day <= ShiftProgress.Days; day++)
             {
                 for (int turn = 0; turn < 5; turn++)
                 {
@@ -563,6 +678,11 @@ namespace AfterRiver.Tests
                         end = last;
                     }
                     yield return MoveBottle(HaulRules.X(start), true, false, HaulRules.Y(start));
+                    if (turn == 0 && (day == 4 || day == 8 || day == 14))
+                    {
+                        yield return MoveBottle(HaulRules.X(end), true, false, HaulRules.Y(end));
+                        yield return Capture("Lights" + day);
+                    }
                     yield return MoveBottle(HaulRules.X(end), false, false, HaulRules.Y(end));
                     yield return Press(Key.Space);
                     var after = ReadShift();
@@ -572,15 +692,17 @@ namespace AfterRiver.Tests
                 Debug.Log($"[Week] day={day} pay={done.earnings} quota={done.Quota} souls={done.delivered} gear={string.Join(",", done.gearLevels)}");
                 Check(done.report == ReportStage.Review, "Met quota day " + day);
                 if (done.report != ReportStage.Review) yield break;
+                if (day == 7 || day == 14) yield return Capture("Due" + day);
                 yield return new WaitForSecondsRealtime(.42f);
                 yield return Click("ConfirmReport");
-                if (day == 7)
+                paidTotal += done.Payment;
+                if (day == ShiftProgress.Days)
                 {
                     yield return new WaitForSecondsRealtime(4f);
-                    Check(GameObject.Find("FirstCommand") != null, "Seventh day animation");
+                    Check(GameObject.Find("FirstCommand") != null, "Fourteenth day animation");
                     yield return Press(Key.Space);
                     yield return new WaitForSecondsRealtime(1.2f);
-                    Check(ReadShift().IsCleared && ReadShift().TotalPaid == 720, "Seven days paid");
+                    Check(ReadShift().IsCleared && ReadShift().TotalPaid == paidTotal, "Fourteen days paid");
                     Check(GameObject.Find("EnterMarket") == null && Read("SentenceHeading") == "수석 차사 임명", "End instead of market");
                     yield return Capture("FullWeek");
                     yield break;
@@ -613,6 +735,21 @@ namespace AfterRiver.Tests
                     index++;
                 }
                 yield return Click("ForgeBack");
+                var goods = ReadShift();
+                int[] priority = { 25, 26, 27, 28, 29, 30, 34, 35, 36, 37, 41, 1, 7, 8, 23, 24, 12, 5, 6 };
+                if (day == 5 || day == 10) yield return Capture("Stall" + day);
+                if (goods.equipped.Length < goods.Slots)
+                {
+                    foreach (int item in priority)
+                    {
+                        int pos = System.Array.IndexOf(goods.stock, item);
+                        if (pos < 0 || goods.wallet < table.charms[item - 1].cost) continue;
+                        yield return Click("Buy" + pos);
+                        yield return new WaitForSecondsRealtime(.68f);
+                        Check(System.Array.IndexOf(ReadShift().equipped, item) >= 0, "Purchase " + item);
+                        break;
+                    }
+                }
                 yield return Click("Tomorrow");
                 yield return new WaitForSecondsRealtime(1.43f);
                 yield return SkipDailyTales();

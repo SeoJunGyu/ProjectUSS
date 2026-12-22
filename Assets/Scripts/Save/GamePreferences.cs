@@ -61,7 +61,7 @@ namespace AfterRiver.Saves
     [Serializable]
     public sealed class PlayerProfile
     {
-        public const int CurrentVersion = 12;
+        public const int CurrentVersion = 13;
         public int version = CurrentVersion;
         public long sequence;
         public string savedUtc;

@@ -129,7 +129,7 @@ namespace AfterRiver.Tests
             {
                 var cells = lines[row].Split(',');
                 int[] hand = Numbers(cells[4]), items = Numbers(cells[5]);
-                var state = rules.StartDay(row, int.Parse(cells[1]));
+                var state = rules.StartDay(row, int.Parse(cells[1]), false);
                 state.actionId = int.Parse(cells[2]);
                 state.earnings = int.Parse(cells[3]);
                 Array.Copy(hand, state.souls, hand.Length);

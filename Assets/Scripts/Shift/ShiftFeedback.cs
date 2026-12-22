@@ -50,11 +50,19 @@ namespace AfterRiver.Presentation
                 orderBadges[i].color = bonus > 0 ? Gold : paper;
             }
 
+            if (state.HasLights && day >= 5)
+            {
+                bool passed = result.trialLoss == 0;
+                trialHint.color = passed ? Mint : Danger;
+                string status = passed ? "시련 통과" : $"시련 -{result.trialLoss}%";
+                string risk = result.itemLoss > 0 ? $"   ·   물품 -{result.itemLoss}%" : "";
+                trialHint.text = $"{Trial.Goal(day)}   /   {status}{risk}";
+            }
             float current = fill.sizeDelta.x;
-            float expected = Mathf.Clamp01((state.earnings + result.Pay) / (float)data.quotas[day - 1]);
+            float expected = Mathf.Clamp01((state.earnings + result.Pay) / (float)state.Quota);
             estimated.anchoredPosition = At(276 + current, 61);
             estimated.sizeDelta = new Vector2(Mathf.Max(0, expected * 262 - current), 5);
-            if (state.gearLevels[4] == 0 && state.earnings < data.quotas[day - 1] && expected >= 1)
+            if (!result.Continues && state.gearLevels[4] == 0 && state.earnings < state.Quota && expected >= 1)
                 guide.text = "놓으면 오늘 할당 달성   ·   +" + result.Pay + "닢";
         }
 
@@ -66,6 +74,7 @@ namespace AfterRiver.Presentation
 
         private void HideReceipt()
         {
+            trialHint.transform.parent.gameObject.SetActive(state != null && state.HasLights && day >= 5);
             reward.gameObject.SetActive(false);
             money.transform.localScale = Vector3.one;
             foreach (var spark in sparks) spark.enabled = false;
@@ -74,18 +83,19 @@ namespace AfterRiver.Presentation
         private void IssueReceipt(bool skip)
         {
             awarded = result.Pay;
-            crossedGoal = state.earnings >= data.quotas[day - 1] &&
-                state.earnings - awarded < data.quotas[day - 1];
+            crossedGoal = state.earnings >= state.Quota &&
+                state.earnings - awarded < state.Quota;
             if (result.collected == 0)
             {
                 guide.text = $"이번 병 0닢   ·   이전 품삯 {state.earnings}닢 유지";
                 return;
             }
             count.text = $"기본 {result.principal}닢 + 수당 {result.allowance}닢   ·   인계 {result.collected}명";
-            string tip = result.lit != 0 ? "빛난 물품을 눌러 발동 조건 확인" : "물품 보너스 없음";
+            string tip = result.Loss > 0 ? $"시련 -{result.trialLoss}%   ·   물품 -{result.itemLoss}%" : result.lit != 0 ? "빛난 물품을 눌러 발동 조건 확인" : "물품 보너스 없음";
             guide.text = $"{tip}   ·   남은 인양 {state.Remaining}회   ·   드래그로 다음 인양";
             if (skip) return;
             rewardTime = 0;
+            trialHint.transform.parent.gameObject.SetActive(false);
             reward.gameObject.SetActive(true);
             reward.alpha = 1;
             posted.text = crossedGoal ? "◆   오늘 할당 달성    ·    +" + awarded + "닢   ◆" :
@@ -111,7 +121,7 @@ namespace AfterRiver.Presentation
             reward.alpha = Mathf.Clamp01((life - rewardTime) / .26f);
             float t = Mathf.Clamp01(rewardTime / .68f);
             float progress = Mathf.SmoothStep(0, 1, Mathf.Clamp01(t * 1.8f));
-            int goal = data.quotas[day - 1];
+            int goal = state.Quota;
             fill.sizeDelta = new Vector2(262 * Mathf.Clamp01((state.earnings - awarded * (1 - progress)) / goal), 5);
             money.transform.localScale = Vector3.one * (1 + .095f * Mathf.Sin(progress * Mathf.PI));
             for (int i = 0; i < sparks.Length; i++)

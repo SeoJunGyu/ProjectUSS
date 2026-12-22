@@ -17,7 +17,7 @@ namespace AfterRiver.Harvest
         public class Charm
         {
             public string id, name, condition;
-            public int cost, percent, row, col, pull, target;
+            public int cost, percent, row, col, pull, target, loss;
             public string trigger;
             public string Effect => pull > 0 ? $"연쇄 +{pull}명" : $"품삯 +{percent}%";
         }
@@ -38,7 +38,7 @@ namespace AfterRiver.Harvest
 
         public void CheckTable()
         {
-            if (spirits.Length != 12 || charms.Length != ShiftProgress.ItemCount || quotas.Length != 7 || gear.Length != 5 ||
+            if (spirits.Length != 12 || charms.Length != ShiftProgress.ItemCount || quotas.Length != ShiftProgress.Days || gear.Length != 5 ||
                 columns != 12 || cellPixels != 24 || rowOrigin != "top")
                 throw new FormatException("인양 데이터 개수 오류");
             for (int i = 0; i < quotas.Length; i++)
@@ -46,12 +46,12 @@ namespace AfterRiver.Harvest
             for (int i = 0; i < charms.Length; i++)
             {
                 var item = charms[i];
-                bool invalid = i < 24 ? item.percent <= 0 || item.pull != 0 :
+                bool invalid = i < 24 || item.trigger == "direct" ? item.percent <= 0 || item.percent > 38 || item.pull != 0 || item.loss < 0 || item.loss > 20 :
                     item.pull != 2 || item.percent != 0 || (item.trigger switch
                     {
-                        "color" => (uint)item.target >= 3,
+                        "aura" or "sign" => (uint)item.target >= 3,
                         "spirit" => (uint)item.target >= spirits.Length,
-                        "pair" => false,
+                        "pair" or "twins" or "prism" => false,
                         _ => true
                     });
                 if (item.cost <= 0 || invalid) throw new FormatException("물품 수치 오류 " + item.id);
@@ -82,10 +82,18 @@ namespace AfterRiver.Harvest
     {
         public int principal, allowance, percent, lit;
         public int collected, gathered, initial, chains;
+        internal int nextCount, nextItems, anchor, nextSeed, chainStart;
+        public bool Continues => nextCount > 0;
+        public int BatchChains => chains - chainStart;
+        public int ChainNumber(int wave) => chainStart + wave;
+        public bool IsContinuation => chainStart > 0;
         public bool Escaped => initial < gathered;
         public bool Doubled => initial > gathered;
         public int Subtotal => principal + allowance;
-        public int Pay => Subtotal * (100 + percent) / 100;
+        public int trialLoss, itemLoss, missed;
+        public int Loss => Math.Min(75, trialLoss + itemLoss);
+        public int PayAt(int bonus) => (int)Math.Min(int.MaxValue, (long)Subtotal * (100 + bonus) / 100 * (100 - Loss) / 100);
+        public int Pay => PayAt(percent);
     }
 
     public sealed partial class HaulRules
@@ -146,10 +154,10 @@ namespace AfterRiver.Harvest
             return first;
         }
 
-        public ShiftProgress StartDay(int seed, int day = 1)
+        public ShiftProgress StartDay(int seed, int day = 1, bool longRun = true)
         {
-            if (day < 1 || day > data.quotas.Length) throw new ArgumentOutOfRangeException(nameof(day));
-            var state = new ShiftProgress { day = day, randomState = Math.Max(1, seed % int.MaxValue) };
+            if (day < 1 || day > (longRun ? data.quotas.Length : 7)) throw new ArgumentOutOfRangeException(nameof(day));
+            var state = new ShiftProgress { longRun = longRun, day = day, randomState = Math.Max(1, seed % int.MaxValue) };
             state.runId = state.randomState;
             for (int i = 0; i < state.souls.Length; i++)
                 state.souls[i] = day == 1 && i < lesson.Length ? lesson[i] : Draw(state);
@@ -173,7 +181,7 @@ namespace AfterRiver.Harvest
         // 비교 전용 판은 이후 날짜의 영혼과 물품까지 미리 본다.
         public ShiftProgress StartComparison()
         {
-            var state = StartDay(31415, 7);
+            var state = StartDay(31415, 7, false);
             for (int i = 0; i < 12; i++) state.souls[i] = i % 4 * 3 + i / 4;
             return state;
         }
@@ -314,13 +322,17 @@ namespace AfterRiver.Harvest
 
             int distinct = 0;
             for (; kinds != 0; kinds &= kinds - 1) distinct++;
+            // 인원 조건(22~24)은 첫 구간 내에 확정된다. 이후 연쇄는 같은 가산율과 감액률을 쓴다.
             int total = result.collected + extraDelivered;
-            int seen = 0;
+            var lights = ReadLights(state);
+            if (state.HasLights && !Trial.Passed(state.day, lights, distinct, triple, moon * jewel * star > 0, first == last))
+                result.trialLoss = Trial.Loss(state.day);
+            ulong seen = 0;
             for (int i = 0; i < charms.Length; i++)
             {
                 int id = charms[i];
-                if (id < 1 || id > data.charms.Length || (seen & (1 << id)) != 0) continue;
-                seen |= 1 << id;
+                if (id < 1 || id > data.charms.Length || (seen & (1UL << id)) != 0) continue;
+                seen |= 1UL << id;
                 bool active = id switch
                 {
                     1 => moon >= 2,
@@ -342,9 +354,23 @@ namespace AfterRiver.Harvest
                     22 => !result.Escaped && total == Count && total >= 4,
                     23 => total >= Count + 2,
                     24 => total >= 10,
+                    >= 31 and <= 33 => lights.Count(id - 31) >= 2,
+                    38 => lights.Returns,
+                    39 => Count >= 4 && lights.Count(2) == 0,
+                    40 => HasSpirit(state, 5),
+                    42 => distinct >= 5,
                     _ => false
                 };
-                if (!active) continue;
+                if (!active)
+                {
+                    int loss = data.charms[id - 1].loss;
+                    if (loss > 0)
+                    {
+                        result.missed |= 1 << i;
+                        result.itemLoss += loss;
+                    }
+                    continue;
+                }
                 result.lit |= 1 << i;
                 result.percent += data.charms[id - 1].percent;
             }
@@ -359,7 +385,7 @@ namespace AfterRiver.Harvest
             13 => before.actionId == 0,
             14 => before.actionId == 4,
             15 => IsSundialTurn(before.actionId),
-            16 => before.earnings * 2 < before.Quota,
+            16 => before.earnings * 2L < before.Quota,
             17 => before.Shortfall == 0,
             18 => before.Shortfall > 0 && before.Shortfall <= 20,
             _ => false
@@ -386,22 +412,34 @@ namespace AfterRiver.Harvest
 
         public ShiftProgress Resolve(ShiftProgress before, Haul haul)
         {
-            if (Count == 0 || !before.CanHaul) return null;
-            var next = before.Copy();
-            next.earnings += haul.Pay;
-            next.delivered += haul.collected;
-            next.bottle = Array.Empty<int>();
-            next.uncorkRoll = 0;
-            if (before.IsChoosing) next.lastBottleOpen = haul.Doubled || haul.Escaped;
-            next.actionId++;
-            // 마지막 인양까지 합산한 결과를 보고 대기 상태와 한 번에 저장한다.
-            if (next.Remaining == 0)
-                next.report = next.Shortfall == 0 ? ReportStage.Review : ReportStage.Executed;
+            if (Count == 0 || !before.CanHaul || haul.IsContinuation) return null;
             // 병 선택 화면의 다른 예측이 버퍼를 덮었어도 확정한 차수를 다시 만든다.
             var replay = new Haul { gathered = haul.gathered, initial = haul.initial, collected = haul.initial };
             AppendNearest(Math.Max(haul.gathered, haul.initial));
             PlanChains(before, before.equipped, ref replay);
             if (replay.collected != haul.collected || replay.chains != haul.chains) return null;
+            return ApplyHaul(before, haul, default);
+        }
+
+        private ShiftProgress ApplyHaul(ShiftProgress before, Haul haul, Haul previous)
+        {
+            // 전체 금액을 다시 계산해 차액만 반영한다. 구간별로 반올림하지 않는다.
+            long earnings = (long)before.earnings + haul.Pay - previous.Pay;
+            long delivered = (long)before.delivered + haul.collected - previous.collected;
+            if (earnings > int.MaxValue || delivered + before.previousDelivered > int.MaxValue ||
+                haul.principal < 0 || haul.collected < 0) return null;
+            var next = before.Copy();
+            next.earnings = (int)earnings;
+            next.delivered = (int)delivered;
+            if (!haul.IsContinuation)
+            {
+                next.bottle = Array.Empty<int>();
+                next.uncorkRoll = 0;
+                if (before.IsChoosing) next.lastBottleOpen = haul.Doubled || haul.Escaped;
+                next.actionId++;
+            }
+            if (next.Remaining == 0)
+                next.report = next.Shortfall == 0 ? ReportStage.Review : ReportStage.Executed;
             Array.Copy(river.souls, next.souls, river.souls.Length);
             next.randomState = river.randomState;
             return next;

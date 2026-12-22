@@ -252,6 +252,8 @@ namespace AfterRiver.Saves
             // 구 버전의 네 번째 탭은 화면 탭으로 연결하되 파일 검증은 원본 값으로 한다.
             string expected = JsonUtility.ToJson(profile, true).Replace("\r\n", "\n");
             // 이전 저장 본문의 엄격한 검사를 유지하고, 새 필드만 기본값으로 읽는다.
+            if (profile.version < 13 && !content.Contains("\"longRun\""))
+                expected = expected.Replace(",\n            \"longRun\": false,\n            \"offered\": 0", "");
             if (profile.version < 12 && profile.HasShift && profile.shifts[0] != null && !content.Contains("\"runId\""))
             {
                 expected = expected.Replace(",\n            \"runId\": 0", "");

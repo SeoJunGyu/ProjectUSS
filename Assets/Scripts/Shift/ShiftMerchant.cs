@@ -12,7 +12,7 @@ namespace AfterRiver.Presentation
         private void BuildMarketGuide()
         {
             marketGuide = Overlay("MarketGuide");
-            var panel = Frame(marketGuide.transform, "ShopLesson", 640, 365, 886, 528).transform;
+            var panel = Window(marketGuide.transform, "ShopLesson", 640, 365, 886, 528).transform;
             Label(panel, "GuideHeading", "저승 장터 이용법", 443, 53, 804, 29, Gold, 56);
             marketGuideNote = Label(panel, "TakeHome", "", 443, 105, 820, 20, Mint);
             ExplainTrade(panel, 0, 1, "구매와 장착", "가격을 누르면 바로 장착됩니다. 수습 차사는 4개까지 지닐 수 있습니다.\n칸이 가득 차면 한 개를 반납해야 합니다. 반납한 물품은 환불되지 않습니다.");
@@ -24,7 +24,7 @@ namespace AfterRiver.Presentation
         private void ExplainTrade(Transform panel, int row, int id, string heading, string body)
         {
             int y = 185 + row * 98;
-            Box(panel, "GuideRow", 443, y, 818, 90, Pref.highContrast ? Color.black : new Color32(15, 41, 56, 255));
+            Frame(panel, "GuideRow", 443, y, 818, 90);
             if (id > 0)
             {
                 var item = data.charms[id - 1];

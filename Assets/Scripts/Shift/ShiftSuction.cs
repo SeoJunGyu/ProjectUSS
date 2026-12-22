@@ -12,7 +12,8 @@ namespace AfterRiver.Presentation
         private const int TraceCount = 8;
         private readonly RawImage[] wisps = new RawImage[HaulRules.MaxCollected];
         private readonly RawImage[] traces = new RawImage[HaulRules.MaxDirect * TraceCount];
-        private readonly RawImage[] motes = new RawImage[24];
+        private readonly RawImage[] motes = new RawImage[48];
+        private readonly RawImage[] shockRings = new RawImage[3];
         private readonly RawImage[] swirls = new RawImage[3];
         private readonly Vector2[] origins = new Vector2[HaulRules.MaxCollected];
         private RawImage lightPool;
@@ -33,6 +34,11 @@ namespace AfterRiver.Presentation
             gearSound = Resources.Load<AudioClip>("FirstShift/Call0");
             for (int i = 0; i < 3; i++) echoesSound[i] = Resources.Load<AudioClip>("FirstShift/Call" + (i + 1));
             lightPool = Art(dim.transform, halo, 640, 233, 274, 264);
+            for (int i = 0; i < shockRings.Length; i++)
+            {
+                shockRings[i] = Art(dim.transform, circle, 640, 233, 182, 56);
+                shockRings[i].enabled = false;
+            }
             for (int i = 0; i < swirls.Length; i++)
                 swirls[i] = Art(dim.transform, circle, 640, 233, 157, 51);
             for (int i = 0; i < traces.Length; i++)
@@ -49,7 +55,7 @@ namespace AfterRiver.Presentation
         }
 
         private const float RiseTime = .58f;
-        private readonly float[] ends = new float[HaulRules.ChainLimit + 1];
+        private readonly float[] ends = new float[HaulRules.BatchSize + 1];
         private readonly Image[] priceBacks = new Image[40];
         private readonly AudioClip[] echoesSound = new AudioClip[3];
         private AudioClip refillSound, gearSound;
@@ -58,6 +64,14 @@ namespace AfterRiver.Presentation
         private int activeWave, kept;
         private bool rising, gearFlash;
         private float flightEnd;
+        private bool chainAnnounced;
+        private int ChainNumber => activeWave == 0 ? 0 : result.ChainNumber(activeWave);
+        private int Intensity => Mathf.Min(3, ChainNumber);
+        private float ChainGlow => Mathf.InverseLerp(3, 15, ChainNumber);
+        // 다섯 번째마다 흡입 직전에 숨을 고른다. 구간이 바뀌어도 누적 횟수를 쓴다.
+        private float ChargeTime => ChainNumber > 0 && ChainNumber % 5 == 0 ? .24f + .18f * ChainGlow : 0;
+        private AudioClip ChainCall(int number) => echoesSound[Mathf.Min(number, echoesSound.Length) - 1];
+        private float WaveSpeed => Mathf.Clamp(1 + (result.ChainNumber(activeWave) - 3) * .24f, 1, 2.4f);
         private float Duration => activeWave == 0 ? FlyTime : .59f;
         private float Delay(int i)
         {
@@ -70,32 +84,34 @@ namespace AfterRiver.Presentation
         {
             moving = 0;
             activeWave = 0;
-            arrivalTime = .36;
+            int firstWave = result.IsContinuation ? 1 : 0;
+            ends[0] = result.IsContinuation ? 0 : .36f;
+            arrivalTime = ends[0];
             if (result.Escaped) Play(escapeWind, .66f);
             if (!Motion)
             {
                 // 움직임을 줄여도 연쇄별 인원과 발동 물품은 순서대로 읽을 수 있게 한다.
-                arrivalTime += result.chains * .68;
-                if (result.initial > 0) Play(gather, .4f);
+                arrivalTime += result.BatchChains * .68;
+                if (!result.IsContinuation && result.initial > 0) Play(gather, .4f);
                 return;
             }
 
-            for (activeWave = 0; activeWave <= result.chains; activeWave++)
+            for (activeWave = firstWave; activeWave <= result.BatchChains; activeWave++)
             {
                 int size = activeWave == 0 ? Mathf.Max(result.initial, result.gathered) : rules.WaveSize(activeWave);
                 float start = activeWave == 0 ? 0 : ends[activeWave - 1];
-                ends[activeWave] = start + Duration + Delay(size - 1);
-                if (rules.WaveSize(activeWave) > 0) ends[activeWave] += RiseTime;
+                float rise = rules.WaveSize(activeWave) > 0 ? RiseTime : 0;
+                ends[activeWave] = start + ChargeTime + (Duration + Delay(size - 1) + rise) / WaveSpeed;
             }
-            arrivalTime = ends[result.chains];
+            arrivalTime = ends[result.BatchChains];
             dim.gameObject.SetActive(true);
-            BeginWave(0);
+            BeginWave(firstWave);
         }
 
         private void BeginWave(int wave)
         {
             activeWave = wave;
-            rising = gearFlash = false;
+            rising = gearFlash = chainAnnounced = false;
             absorbed = 0;
             kept = rules.WaveSize(wave);
             moving = wave == 0 ? Mathf.Max(result.gathered, kept) : kept;
@@ -108,29 +124,31 @@ namespace AfterRiver.Presentation
                 if (i >= moving) continue;
                 int id = Slot(i);
                 origins[i] = face[id].rectTransform.anchoredPosition + Vector2.up * 87;
+                wisps[i].rectTransform.anchoredPosition = origins[i];
+                wisps[i].rectTransform.localScale = Vector3.one;
                 wisps[i].uvRect = face[id].uvRect;
                 wisps[i].color = Color.white;
                 face[id].enabled = shine[id].enabled = false;
                 SetSoulLabel(id, false);
             }
-            if (wave == 0) return;
-            AnnounceChain(wave);
         }
 
         private void AnnounceChain(int wave)
         {
-            Play(echoesSound[wave - 1], .48f);
+            int number = result.ChainNumber(wave);
+            chainAnnounced = true;
+            Play(ChainCall(number), .48f);
             summary.Clear();
             for (int i = 0; i < charms.Length; i++)
             {
-                if (data.charms[charms[i] - 1].pull > 0) slots[i].color = quiet;
+                if (data.charms[charms[i] - 1].pull > 0) slotEdges[i].color = Color.clear;
                 if ((rules.Triggered(wave) & 1 << i) == 0) continue;
-                slots[i].color = Gold;
+                slotEdges[i].color = Gold;
                 knots[i].enabled = true;
                 if (summary.Length > 0) summary.Append("  +  ");
                 summary.Append(data.charms[charms[i] - 1].name);
             }
-            waveTitle.text = $"{wave}연쇄    ◆    주변 넋 +{rules.WaveSize(wave)}명";
+            waveTitle.text = $"{number}연쇄    ◆    주변 넋 +{rules.WaveSize(wave)}명";
             guide.text = summary.ToString();
         }
 
@@ -138,7 +156,7 @@ namespace AfterRiver.Presentation
 
         private void SetSoulLabel(int id, bool show)
         {
-            amounts[id].enabled = priceBacks[id].enabled = show;
+            lightTags[id].enabled = amounts[id].enabled = priceBacks[id].enabled = show;
             markBacks[id].enabled = symbols[id].enabled = show;
         }
 
@@ -192,6 +210,11 @@ namespace AfterRiver.Presentation
             riverField.anchoredPosition = At(640, 360);
             ((RectTransform)dim.transform).anchoredPosition = At(640, 312);
             foreach (var mote in motes) mote.enabled = false;
+            foreach (var ripple in shockRings) ripple.enabled = false;
+            lightPool.rectTransform.localScale = Vector3.one;
+            vessel.transform.localScale = Vector3.one;
+            waveTitle.transform.localScale = Vector3.one;
+            waveTitle.color = Gold;
             waveTitle.text = "";
         }
 
@@ -217,40 +240,110 @@ namespace AfterRiver.Presentation
                 charmImages[i].rectTransform.anchoredPosition = At(62, 26 - up * 11);
                 charmImages[i].rectTransform.localScale = Vector3.one * (1 + .29f * up);
             }
+            float glow = ChainGlow;
+            bool burst = ChargeTime > 0;
+            int count = 6 + Intensity * 6 + Mathf.RoundToInt(glow * 15) + (burst ? 9 : 0);
+            Color mint = Mint, gold = Gold;
             for (int i = 0; i < motes.Length; i++)
             {
                 var mote = motes[i];
                 float t = Mathf.Clamp01((time - .08f * (i % 3)) / .74f);
-                mote.enabled = i < 6 + activeWave * 6 && t > 0 && t < 1;
+                mote.enabled = i < count && t > 0 && t < 1;
                 if (!mote.enabled) continue;
-                float angle = i * 2.4f + t * 3.5f;
+                float angle = i * 2.4f + t * (i < 24 ? 3.5f : -2.6f);
                 float arc = Mathf.Sin(t * Mathf.PI);
-                float r = 26 + (activeWave * 31 + 52 + i % 5 * 15) * arc;
-                mote.rectTransform.anchoredPosition = new Vector2(640 + Mathf.Cos(angle) * r, -232 + Mathf.Sin(angle) * r * .57f + arc * 54);
-                Color color = i % 3 == 0 ? Mint : Gold;
+                float r = 26 + (Intensity * 31 + 52 + i % 5 * 15 + 78 * glow + (burst ? 78 : 0)) * arc;
+                float height = Mathf.Sin(angle) * r * .45f + arc * 28;
+                mote.rectTransform.anchoredPosition = new Vector2(640 + Mathf.Cos(angle) * r, -232 + height);
+                Color color = i % 3 == 0 ? mint : gold;
                 color.a = arc;
                 mote.color = color;
-                mote.rectTransform.localScale = Vector3.one * (.4f + arc * .83f);
+                mote.rectTransform.localScale = Vector3.one * (.4f + arc * (.83f + glow * .26f));
             }
+            if (glow <= 0) return;
+            // 충격파는 병을 중심으로 수면을 타고 퍼진다. 밝기는 가장자리로 갈수록 줄인다.
+            int rings = burst ? 3 : ChainNumber >= 10 ? 2 : 1;
+            for (int i = 0; i < rings; i++)
+            {
+                var ripple = shockRings[i];
+                float t = Mathf.Clamp01((time - i * .11f) / .8f);
+                ripple.enabled = t > 0 && t < 1;
+                if (!ripple.enabled) continue;
+                float spread = 1 - (1 - t) * (1 - t);
+                float radius = .42f + spread * (1.25f + 1.15f * glow + (burst ? 1.45f : 0));
+                ripple.rectTransform.localScale = new Vector3(radius, radius * .8f, 1);
+                Color tint = i == 1 ? mint : gold;
+                tint.a = (1 - t) * (burst ? .78f : .38f);
+                ripple.color = tint;
+            }
+        }
+
+        private void ChargeVessel(float t)
+        {
+            float pull = Mathf.SmoothStep(0, 1, t);
+            dim.alpha = .42f + .58f * pull;
+            vessel.transform.localScale = Vector3.one * (1 - .18f * pull);
+            lightPool.rectTransform.localScale = Vector3.one * (1.5f - 1.08f * pull);
+            lightPool.color = Color.Lerp(Mint, Gold, pull);
+            for (int i = 0; i < swirls.Length; i++)
+            {
+                var arc = swirls[i];
+                arc.rectTransform.anchoredPosition = At(640, 233);
+                arc.rectTransform.localRotation = Quaternion.identity;
+                arc.rectTransform.localScale = Vector3.one * (.32f + (1 - pull) * (1.25f + i * .92f));
+                arc.color = Color.Lerp(Mint, Gold, pull);
+            }
+            for (int i = 0; i < 18; i++)
+            {
+                var mote = motes[i];
+                float angle = i * Mathf.PI / 9 + t * 1.6f;
+                float distance = (1 - pull) * (260 + 36 * (i % 4)) + 14;
+                mote.enabled = true;
+                mote.rectTransform.anchoredPosition = At(640 + Mathf.Cos(angle) * distance,
+                    233 + Mathf.Sin(angle) * distance * .46f);
+                mote.rectTransform.localScale = Vector3.one * (.6f + .6f * pull);
+                mote.color = i % 2 == 0 ? Gold : Mint;
+            }
+        }
+
+        private void ShakeRiver(float seconds, bool burst)
+        {
+            // 가속된 연쇄에서도 충격의 길이는 실제 시간 기준으로 유지하고 상단 UI는 고정한다.
+            float t = Mathf.Clamp01(seconds / (burst ? .34f : .24f));
+            float kick = Mathf.Sin(t * Mathf.PI) * (1 - t);
+            float strength = burst ? 15 : 4 + Intensity * 2;
+            var shake = new Vector2(Mathf.Sin(32 * t), Mathf.Sin(23 * t)) * strength * kick;
+            riverField.anchoredPosition = At(640, 360) + shake;
+            ((RectTransform)dim.transform).anchoredPosition = At(640, 312) + shake;
+            waveTitle.transform.localScale = Vector3.one * (1 + (burst ? .42f : .23f) * kick);
+            waveTitle.color = Color.Lerp(Gold, Color.white, burst ? kick : 0);
         }
 
         private void AnimateSuction(double elapsed)
         {
             if (!Motion)
             {
-                while (activeWave < result.chains && elapsed >= .36 + activeWave * .68)
+                while (activeWave < result.BatchChains && elapsed >= ends[0] + activeWave * .68)
                     AnnounceChain(++activeWave);
                 if (elapsed >= arrivalTime) waveTitle.text = "";
                 return;
             }
-            while (activeWave < result.chains && elapsed >= ends[activeWave])
+            while (activeWave < result.BatchChains && elapsed >= ends[activeWave])
             {
                 FillVacancies(1);
                 ResetWave();
                 BeginWave(activeWave + 1);
             }
-            float time = (float)elapsed - (activeWave == 0 ? 0 : ends[activeWave - 1]);
-            float impact = activeWave > 0 ? time : time - Delay(rules.Count);
+            float charge = ChargeTime;
+            float seconds = (float)elapsed - (activeWave == 0 ? 0 : ends[activeWave - 1]) - charge;
+            if (seconds < 0 && charge > 0)
+            {
+                ChargeVessel(1 + seconds / charge);
+                return;
+            }
+            if (activeWave > 0 && !chainAnnounced) AnnounceChain(activeWave);
+            float time = seconds * WaveSpeed;
+            float impact = activeWave > 0 ? seconds : time - Delay(rules.Count);
             bool gear = activeWave == 0 && kept > rules.Count;
             if (gear && !gearFlash && impact >= 0)
             {
@@ -258,15 +351,7 @@ namespace AfterRiver.Presentation
                 waveTitle.text = $"주변 인양    ◆    +{kept - rules.Count}명";
                 Play(gearSound, .45f);
             }
-            if (activeWave > 0 || gear)
-            {
-                float t = Mathf.Clamp01(impact / .32f);
-                float kick = Mathf.Sin(t * Mathf.PI) * (1 - t);
-                var shake = new Vector2(Mathf.Sin(39 * t), Mathf.Sin(26 * t)) * (4 + activeWave * 2) * kick;
-                riverField.anchoredPosition = At(640, 360) + shake;
-                ((RectTransform)dim.transform).anchoredPosition = At(640, 312) + shake;
-                waveTitle.transform.localScale = Vector3.one * (1 + .23f * kick);
-            }
+            if (activeWave > 0 || gear) ShakeRiver(impact, charge > 0);
             if (activeWave > 0) AnimateChain(time);
             if (time >= flightEnd) FillVacancies(Mathf.Clamp01((time - flightEnd) / RiseTime));
             if (elapsed >= arrivalTime) waveTitle.text = "";
@@ -306,8 +391,10 @@ namespace AfterRiver.Presentation
                     trace.color = shine[Slot(i)].color;
                 }
             }
-            vessel.transform.localScale = Vector3.one * (1 + .19f * pulse);
-            lightPool.color = Color.Lerp(Mint, Gold, pulse);
+            float flare = charge > 0 ? 1 - Mathf.Clamp01(seconds / .28f) : 0;
+            vessel.transform.localScale = Vector3.one * (1 + .19f * pulse + .17f * flare);
+            lightPool.rectTransform.localScale = Vector3.one * (1 + .26f * ChainGlow + .52f * flare);
+            lightPool.color = Color.Lerp(Mint, Gold, pulse + flare);
             dim.alpha = 1 - Mathf.SmoothStep(0, 1, (time - flightEnd + .07f) / .41f);
             for (int i = 0; i < swirls.Length; i++)
             {

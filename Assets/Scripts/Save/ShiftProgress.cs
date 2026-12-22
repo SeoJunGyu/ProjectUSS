@@ -34,8 +34,22 @@ namespace AfterRiver.Saves
         public int runId;
         public int[] souls = new int[40];
 
-        public int Quota => QuotaForDay(day);
-        public static int QuotaForDay(int day) => day switch
+        // 이전 세이브에는 longRun이 없으므로 기존 7일 계약과 납부액을 그대로 유지한다.
+        public bool longRun;
+        public const int Days = 14;
+        public int LastDay => longRun ? Days : 7;
+        public bool HasLights => longRun && day >= 4;
+        public int Quota => Due(day);
+        public int Due(int number) => longRun ? QuotaForDay(number) : LegacyQuota(number);
+        private static readonly int[] dues = { 36, 56, 82, 110, 145, 185, 235, 290, 345, 405, 470, 530, 585, 640 };
+
+        public static int QuotaForDay(int day)
+        {
+            if (day < 1 || day > Days) throw new ArgumentOutOfRangeException(nameof(day));
+            return dues[day - 1];
+        }
+
+        private static int LegacyQuota(int day) => day switch
         {
             1 => FirstQuota, 2 => 56, 3 => 78, 4 => 98, 5 => 122, 6 => 150, 7 => 180,
             _ => throw new ArgumentOutOfRangeException(nameof(day))
@@ -45,15 +59,15 @@ namespace AfterRiver.Saves
         public int Slots => SlotsForDay(RankDay);
         public int Capacity => 4 + gearLevels[0];
         public bool IsChoosing => bottle.Length > 0;
-        public bool IsCleared => day == 7 && report == ReportStage.Settled;
+        public bool IsCleared => day == LastDay && report == ReportStage.Settled;
         public int TotalDelivered => previousDelivered + delivered;
         public int TotalPaid
         {
             get
             {
-                int amount = 0;
-                for (int d = 1; d < day; d++) amount += QuotaForDay(d);
-                return amount + (report == ReportStage.Settled || report == ReportStage.Market ? Quota : 0);
+                int amount = offered;
+                for (int d = 1; d < day; d++) amount += Due(d);
+                return amount + (report == ReportStage.Settled || report == ReportStage.Market ? Payment : 0);
             }
         }
 
@@ -66,7 +80,11 @@ namespace AfterRiver.Saves
         public bool CanHaul => report == ReportStage.River && actionId < DailyAttempts;
         public int Remaining => DailyAttempts - actionId;
         public int Shortfall => Math.Max(0, Quota - earnings);
-        public int NetIncome => Math.Max(0, earnings - Quota);
+        public int offered;
+        public int Surplus => Math.Max(0, earnings - Quota);
+        public int Offering => longRun && day >= 5 ? (int)(Math.Max(0, Surplus - 80) * 4L / 5) : 0;
+        public int Payment => Quota + Offering;
+        public int NetIncome => Surplus - Offering;
         public int OpeningBalance => report == ReportStage.Settled ? wallet - NetIncome : wallet;
 
         // 보고 직전의 스냅샷을 복사한다. 납부에는 오늘 품삯만 사용한다.
@@ -96,8 +114,7 @@ namespace AfterRiver.Saves
         }
 
         public const int MaxSlots = 6;
-        public const int ItemCount = 30;
-        public const int MaxHaul = 36 + MaxSlots * 2 * 3;
+        public const int ItemCount = 42;
         public const int StartingSlots = 4;
         public static int SlotsForPromotions(int count) =>
             StartingSlots + Math.Min(Math.Max(count, 0), MaxSlots - StartingSlots);
@@ -106,10 +123,13 @@ namespace AfterRiver.Saves
 
         public bool IsValid()
         {
-            if (runId <= 0 || day < 1 || day > 7 || randomState <= 0 || randomState == int.MaxValue || souls == null || souls.Length != 40 ||
+            if (day < 1 || day > LastDay) return false;
+            if (offered < 0 || offered > (longRun && day > 5 ? previousDelivered * 28L : 0)) return false;
+            if (runId <= 0 || randomState <= 0 || randomState == int.MaxValue || souls == null || souls.Length != 40 ||
                 actionId < 0 || actionId > DailyAttempts || gearLevels == null || gearLevels.Length != 5 ||
-                previousDelivered < 0 || previousDelivered > (day - 1) * DailyAttempts * MaxHaul || bottle == null || delivered < 0 ||
-                (gearLevels[4] == 0 && delivered < actionId) || delivered > actionId * MaxHaul || earnings < delivered * 2 || earnings > delivered * (equipped != null && equipped.Length > 0 ? 22 : 8))
+                previousDelivered < 0 || (day == 1 && previousDelivered != 0) || previousDelivered + (long)delivered > int.MaxValue || bottle == null || delivered < 0 ||
+                (gearLevels[4] == 0 && delivered < actionId) || (actionId == 0 && delivered != 0) ||
+                earnings < (longRun && day >= 5 ? 0 : delivered * 2L) || earnings > (long)delivered * (equipped != null && equipped.Length > 0 ? (longRun ? 28 : 22) : 8))
             {
                 return false;
             }
@@ -117,11 +137,11 @@ namespace AfterRiver.Saves
             foreach (int level in gearLevels) if (level < 0 || level > 2) return false;
             int maxCount = Capacity + 2 * (gearLevels[1] + gearLevels[2] + gearLevels[3]);
             if (!ValidItems(equipped, Slots) || !ValidItems(stock, 6)) return false;
-            int chainLimit = 0;
-            foreach (int id in equipped) if (id >= 25) chainLimit += 6;
-            // 장터에서는 오늘 사용했던 물품을 교체할 수 있다.
-            if (report == ReportStage.Market) chainLimit = 36;
-            if (delivered > actionId * (maxCount * (gearLevels[4] > 0 ? 2 : 1) + chainLimit)) return false;
+            // 장터에서는 오늘 사용했던 연쇄 물품을 교체했을 수 있다.
+            bool canChain = report == ReportStage.Market;
+            foreach (int id in equipped)
+                if (id is >= 25 and <= 30 or >= 34 and <= 37 or 41) canChain = true;
+            if (!canChain && delivered > actionId * maxCount * (gearLevels[4] > 0 ? 2 : 1)) return false;
             if (promotionPending && (report != ReportStage.Market || (day != 2 && day != 4))) return false;
             if (IsChoosing)
             {
@@ -137,7 +157,7 @@ namespace AfterRiver.Saves
             if (briefingPending && (day < 2 || actionId != 0 || report != ReportStage.River)) return false;
             if (report == ReportStage.Market)
             {
-                if (stock.Length != 6 || Shortfall > 0 || day >= 7) return false;
+                if (stock.Length != 6 || Shortfall > 0 || day >= LastDay) return false;
             }
             else if (stock.Length != 0 || restocked) return false;
 
@@ -157,14 +177,14 @@ namespace AfterRiver.Saves
             return true;
         }
 
-        private static bool ValidItems(int[] items, int limit)
+        private bool ValidItems(int[] items, int limit)
         {
             if (items == null || items.Length > limit) return false;
-            int seen = 0;
+            ulong seen = 0;
             foreach (int id in items)
             {
-                if (id < 1 || id > ItemCount || (seen & (1 << id)) != 0) return false;
-                seen |= 1 << id;
+                if (id < 1 || id > (longRun ? ItemCount : 30) || (seen & (1UL << id)) != 0) return false;
+                seen |= 1UL << id;
             }
             return true;
         }

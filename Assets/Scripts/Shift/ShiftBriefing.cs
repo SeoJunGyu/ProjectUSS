@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using AfterRiver.Saves;
+using AfterRiver.Harvest;
 
 namespace AfterRiver.Presentation
 {
@@ -24,7 +25,7 @@ namespace AfterRiver.Presentation
         {
             reviewBriefing = ButtonAt(popup.transform, "ReviewDay", "오늘의 변화", 226, 143, 162, ShowBriefing).transform.parent.gameObject;
             briefing = Overlay("DayBriefing");
-            var page = Frame(briefing.transform, "DayPage", 640, 360, 1070, 592).transform;
+            var page = Window(briefing.transform, "DayPage", 640, 360, 1070, 592).transform;
             headline = Label(page, "NewDay", "이튿날   ·   마름모 무늬의 영혼이 나타났습니다", 535, 54, 1000, 29, Gold, 58);
             goalText = Label(page, "TodayGoal", $"오늘 할당  {data.quotas[1]}닢     /     인양 {ShiftProgress.DailyAttempts}회", 535, 104, 850, 21, paper);
             secondDay = Place(page, "MoonAndJewel", 535, 296, 1070, 592).gameObject;
@@ -39,16 +40,18 @@ namespace AfterRiver.Presentation
                 newNames[i] = Label(card, "NewName", "", 239, 131, 450, 22, paper);
                 newRules[i] = Label(card, "NewRule", "", 239, 176, 450, 19, Gold);
             }
+            trialBrief = Frame(page, "TrialBrief", 535, 249, 940, 190).gameObject;
+            trialTitle = Label(trialBrief.transform, "TrialGoal", "", 470, 63, 910, 26, Gold);
+            trialExplanation = Label(trialBrief.transform, "TrialExample", "", 470, 125, 912, 20, paper, 64);
             dayTip = Label(page, "MarkMeaning", "무늬는 영혼을 나누는 표식입니다. 같은 무늬는 같은 색으로 빛납니다.\n다른 무늬끼리도 함께 담을 수 있습니다. 무늬와 순서에 따라 추가 품삯을 받습니다.",
                 535, 403, 1000, 20, paper, 82);
             briefingNote = Label(page, "PairExample", PairExample, 535, 478, 1010, 18, Gold);
-            briefingAction = ButtonAt(page, "StartHauling", "인양 시작", 535, 540, 280, CloseBriefing);
+            briefingAction = ButtonAt(page, "StartHauling", "인양 시작", 535, 540, 280, CloseBriefing, true);
         }
 
         private void BuildMarkColumn(Transform page, int x, int sign, string caption)
         {
-            var panel = Box(page, "SignGroup", x, 249, 482, 222,
-                Pref.highContrast ? Color.black : new Color32(15, 41, 56, 255)).transform;
+            var panel = Frame(page, "SignGroup", x, 249, 482, 222).transform;
             Color tint = MarkTint(sign);
             Box(panel, "Band", 241, 2, 482, 4, tint);
             Art(panel, marks[sign], 79, 37, 28, 28).color = Pref.highContrast ? Color.white : tint;
@@ -67,6 +70,7 @@ namespace AfterRiver.Presentation
 
         private void ShowBriefing()
         {
+            trialBrief.SetActive(false);
             secondDay.SetActive(day == 2);
             laterDay.SetActive(day > 2);
             headline.text = day == 2 ? "이튿날   ·   마름모 무늬의 영혼이 나타났습니다" :
@@ -83,17 +87,56 @@ namespace AfterRiver.Presentation
                 if (soul.firstDay != day) continue;
                 newcomers[n].uvRect = Cell(soul.col, soul.row);
                 patterns[n].texture = marks[soul.col % 3];
-                patterns[n].color = Pref.highContrast ? Color.white : MarkTint(soul.col);
-                newNames[n].text = $"{soul.name}   ·   {soul.symbol}   ·   기본 {soul.@base}닢";
+                patterns[n].color = state.HasLights || Pref.highContrast ? Color.white : MarkTint(soul.col);
+                string light = state.HasLights ? $"   ·   {Lights.Name(soul.col)}빛" : "";
+                newNames[n].text = $"{soul.name}   ·   {soul.symbol}{light}   ·   기본 {soul.@base}닢";
                 newRules[n].text = soul.rule;
                 n++;
             }
             newcomers[1].transform.parent.gameObject.SetActive(n > 1);
             ((RectTransform)newcomers[0].transform.parent).anchoredPosition = At(n > 1 ? 282 : 535, 249);
             briefingNote.text = day == 2 ? PairExample : $"직접 담기 {state.Capacity}명   ·   장착 {charms.Length} / {state.Slots}칸   ·   보유 {state.wallet}닢";
+            if (state.longRun) ShowHearing(n);
             briefingAction.text = state.briefingPending ? "인양 시작" : "도감으로";
             briefing.SetActive(true);
         }
+
+        private void ShowHearing(int newcomersToday)
+        {
+            int hearing = (day + 1) / 2;
+            string stage = day % 2 == 0 ? $"제{hearing}심 · 오늘 납부하면 인장 획득" : $"제{hearing}심 전날";
+            goalText.text = $"{stage}    /    오늘 할당 {state.Quota}닢    /    인양 {state.Remaining}회 남음";
+            if (!state.HasLights) return;
+            if (newcomersToday == 0)
+            {
+                headline.text = day == state.LastDay ? "14일차   ·   마지막 심사" : $"{day}일차   ·   {Trial.Name(day)}";
+                laterDay.SetActive(false);
+                trialBrief.SetActive(true);
+                trialTitle.text = "직접 담기   ·   " + Trial.Goal(day);
+                trialExplanation.text = day switch
+                {
+                    8 => "오른쪽 글자 청·홍·금을 하나씩 담으세요. 순서는 자유입니다.",
+                    9 => "달토끼 둘은 한 종류입니다. 이름이 다른 넋을 네 종류 모으세요.",
+                    10 => "예를 들어 초승달인 달토끼(청)와 갓선비(홍)를 한 병에 담으세요.",
+                    11 => "첫 세 자리를 A → B → A 순으로 담으세요. 홍·금·홍도 가능합니다.",
+                    12 => "초승달·마름모·별과 청·홍·금이 한 병에 모두 있어야 합니다.",
+                    13 => "같은 무늬 셋을 잇달아 담고, 병 안에 청빛이 둘 이상 있어야 합니다.",
+                    _ => "청·홍·금을 다 담고 첫 넋과 마지막 넋의 왼쪽 무늬를 맞추세요."
+                };
+            }
+            if (day == 4)
+            {
+                dayTip.text = "왼쪽은 무늬, 오른쪽은 빛입니다. 초승달인 달토끼는 청빛, 갓선비는 홍빛입니다.\n청은 기다림, 홍은 그리움, 금은 미련입니다. 물품마다 보는 조건이 다릅니다.";
+                return;
+            }
+            dayTip.text = $"{Trial.Name(day)}   ·   직접 {Trial.Goal(day)}   /   실패하면 그 병의 품삯만 {Trial.Loss(day)}% 감소\n장비와 연쇄로 따라온 넋은 시련에 세지 않습니다. 놓기 전에 강가 위쪽에서 결과를 확인하세요.";
+            briefingNote.text = day == 5 ? "선임 승진 · 물품 6칸 개방   /   할당 초과 80닢까지 보유, 그 위의 80%는 천도금입니다." :
+                day == 14 ? "오늘 납부하면 일곱 인장이 모두 모입니다. 강림이 저승문에서 기다립니다." :
+                $"직접 담기 {state.Capacity}명   ·   물품 {charms.Length} / {state.Slots}칸   ·   보유 {state.wallet}닢   ·   인장 {(day - 1) / 2} / 7";
+        }
+
+        private GameObject trialBrief;
+        private Text trialTitle, trialExplanation;
 
         private void CloseBriefing()
         {

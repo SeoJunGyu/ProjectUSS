@@ -17,7 +17,7 @@ namespace AfterRiver.Tests
         public void Begin()
         {
             frequency = AudioSettings.outputSampleRate;
-            samples = new float[frequency * 46 * 2];
+            samples = new float[frequency * 56 * 2];
         }
 
         private void OnAudioFilterRead(float[] data, int channelCount)
@@ -62,7 +62,7 @@ namespace AfterRiver.Tests
             mix.Begin();
             using (var timing = File.CreateText(Path.Combine(folder, "frames.txt")))
             {
-                while (Time.unscaledTime - start < 40.7f)
+                while (Time.unscaledTime - start < 50.7f)
                 {
                     yield return end;
                     float t = Time.unscaledTime - start;

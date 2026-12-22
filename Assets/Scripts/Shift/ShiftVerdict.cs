@@ -32,7 +32,7 @@ namespace AfterRiver.Presentation
             slash = Art(stage, bladeTrail, 640, 378, 2, 112);
             slash.rectTransform.localRotation = Quaternion.Euler(0, 0, 13);
             decree = Label(stage, "Decree", "", 640, 72, 1170, 25, Gold, 64);
-            recordPanel = Frame(stage, "Record", 640, 506, 872, 388).gameObject.AddComponent<CanvasGroup>();
+            recordPanel = Window(stage, "Record", 640, 506, 872, 388).gameObject.AddComponent<CanvasGroup>();
             var panel = recordPanel.transform;
             endingRank = Label(panel, "SentenceHeading", "", 436, 62, 760, 44, Gold, 84);
             Box(panel, "Rule", 436, 114, 760, 2, new Color32(150, 110, 69, 255));
@@ -94,7 +94,7 @@ namespace AfterRiver.Presentation
             decree.text = win ? "" : "강림차사    「 한 닢이라도 모자라면 목을 벤다고 했을 터. 」";
             string totals = $"누적 인계 {state.TotalDelivered}명   ·   납부 {state.TotalPaid}닢   ·   잔액 {state.wallet}닢";
             deficit.text = win ?
-                $"7일 완주   ·   마지막 순수입 {state.NetIncome}닢\n{totals}\n당신의 새 이름이 명부에 새겨졌다.   강림차사." :
+                $"{state.LastDay}일 완주   ·   마지막 순수입 {state.NetIncome}닢\n{totals}\n무진은 강을 건넜다. 명부에 남은 당신의 이름은 강림이다." :
                 $"{day}일차   ·   {state.ExecutionReason}   ·   {state.Shortfall}닢 부족\n오늘 품삯 {state.earnings} / {state.Quota}닢   ·   인양 {state.actionId} / {ShiftProgress.DailyAttempts}회\n{totals}";
             nextRunHint.text = win ? "다음 출근에는 강가의 넋과 첫 장터의 뒤 세 물품이 달라집니다." :
                 state.Remaining > 0 ? $"남은 인양 {state.Remaining}회   ·   다음에는 오늘 할당을 채운 뒤 보고하세요." :

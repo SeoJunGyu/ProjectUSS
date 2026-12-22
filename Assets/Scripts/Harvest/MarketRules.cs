@@ -18,7 +18,7 @@ namespace AfterRiver.Harvest
 
         public ShiftProgress Enter(ShiftProgress settled)
         {
-            if (settled.report != ReportStage.Settled || settled.day >= 7) return null;
+            if (settled.report != ReportStage.Settled || settled.day >= settled.LastDay) return null;
             var next = settled.Copy();
             next.report = ReportStage.Market;
             next.merchantPending = false;
@@ -45,12 +45,17 @@ namespace AfterRiver.Harvest
             23 or 24 => false,
             25 or 28 => day >= 1,
             26 => day >= 2,
-            27 or 29 or 30 => day >= 3,
+            27 or 29 or 30 or 31 or 32 or 33 => day >= 3,
+            34 or 35 or 36 => day >= 4,
+            37 or 38 => day >= 6,
+            39 or 40 => day >= 7,
+            41 or 42 => day >= 9,
             _ => id >= 1 && id <= 24
         };
 
         public static bool CanSell(int id, ShiftProgress state)
         {
+            if (!state.longRun && id > 30) return false;
             if (id != 23 && id != 24) return CanSell(id, state.day);
             var levels = state.gearLevels;
             int possible = state.Capacity + 2 * (levels[1] + (state.day >= 2 ? levels[2] : 0));
@@ -107,6 +112,23 @@ namespace AfterRiver.Harvest
                     Array.IndexOf(row, id) >= 0) continue;
                 pool[count++] = id;
             }
+            // 빛의 물품을 배운 날부터 새 계열 한 칸을 확보한다. 보유품과 직전 진열은 제외한다.
+            if (state.longRun && state.day >= 3)
+            {
+                int candidates = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    if (pool[i] < 31) continue;
+                    (pool[candidates], pool[i]) = (pool[i], pool[candidates]);
+                    candidates++;
+                }
+                if (candidates > 0)
+                {
+                    int pick = HaulRules.Next(state) % candidates;
+                    row[filled++] = pool[pick];
+                    pool[pick] = pool[--count];
+                }
+            }
             while (filled < row.Length)
             {
                 int i = HaulRules.Next(state) % count;
@@ -134,8 +156,8 @@ namespace AfterRiver.Harvest
 
         public ShiftProgress StartTomorrow(ShiftProgress market)
         {
-            if (market.report != ReportStage.Market || market.day >= 7) return null;
-            var next = hauls.StartDay(market.randomState, market.day + 1);
+            if (market.report != ReportStage.Market || market.day >= market.LastDay) return null;
+            var next = hauls.StartDay(market.randomState, market.day + 1, market.longRun);
             next.runId = market.runId;
             next.briefingPending = true;
             next.repeatBottleChoice = market.repeatBottleChoice;
@@ -143,6 +165,7 @@ namespace AfterRiver.Harvest
             next.wallet = market.wallet;
             next.equipped = (int[])market.equipped.Clone();
             next.previousDelivered = market.TotalDelivered;
+            next.offered = market.offered + market.Offering;
             next.gearLevels = (int[])market.gearLevels.Clone();
             if (next.day != 2) return next;
             // 첫 구매의 차이를 확인할 수 있도록 두 무늬를 첫 줄에 나란히 배치한다.

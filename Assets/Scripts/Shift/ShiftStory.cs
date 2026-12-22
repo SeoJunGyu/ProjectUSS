@@ -22,7 +22,7 @@ namespace AfterRiver.Presentation
         {
             OpeningCommand,
             "저승문을 넘지 못한 넋을 거둬라.\n한 놈을 넘길 때마다 네 앞으로 품삯이 찍힌다.",
-            "이 호리병을 받아라. 한 번에 넷까지 담긴다.\n강에 손을 뻗을 기회는 하루 다섯 번이다.",
+            "열나흘간 이틀마다 심사한다. 인장 일곱을 받아라.\n한 병에 넷, 인양은 하루 다섯 번이다.",
             "오늘 바칠 몫은 서른여섯 닢이다.\n한 닢이라도 모자라면 내 손으로 네 목을 벤다.",
             "맨 왼쪽 달토끼부터 오른쪽으로 넷을 거둬라.\n마지막 갓선비까지 잇기 전엔 손을 떼지 마라."
         };
@@ -102,7 +102,7 @@ namespace AfterRiver.Presentation
             }
             boat = Art(stage, Resources.Load<Texture2D>("FirstShift/Skiff"), 640, 500, 240, 96);
             boatLight = Art(boat.transform, halo, 105, 33, 155, 124);
-            Box(stage, "Night", 640, 32, 1280, 64, new Color32(7, 14, 33, 230));
+            Frame(stage, "Night", 640, 32, 1280, 64, LanternPart.Tray);
             chapter = Label(stage, "Chapter", "첫날    /    삼도천 나루", 212, 32, 390, 22, Gold);
             skipStory = ButtonAt(stage, "SkipStory", "대화 건너뛰기", 1142, 32, 200, SkipStory).transform.parent.gameObject;
             conversation = Place(stage, "Conversation", 640, 360, 1280, 720).gameObject.AddComponent<CanvasGroup>();
@@ -112,6 +112,10 @@ namespace AfterRiver.Presentation
             storySouls = new int[tales.Length];
             memoryLight = Art(panel, halo, 248, 310, 440, 420);
             memory = Art(panel, atlas, 248, 310, 240, 240);
+            var listen = memory.gameObject.AddComponent<Button>();
+            listen.transition = Selectable.Transition.None;
+            listen.navigation = new Navigation { mode = Navigation.Mode.None };
+            listen.onClick.AddListener(AdvanceStory);
             officer = Art(panel, magistrate, 243, 329, 360, 396);
             reaper = Box(panel, "SilentReaper", 1044, 349, 256, 320, Color.white);
             for (int i = 0; i < poses.Length; i++) poses[i] = harbor.GetReaperPose(i);
@@ -119,19 +123,18 @@ namespace AfterRiver.Presentation
             giftLight = Art(panel, halo, 640, 405, 186, 186);
             giftLight.color = new Color(1, .77f, .25f, .84f);
             gift = Art(panel, bottle, 640, 405, 96, 96);
-            var message = Box(panel, "DialoguePanel", 640, 614, 1280, 212, new Color32(4, 8, 22, 244));
+            var message = Dialogue(panel, "DialoguePanel");
             message.raycastTarget = true;
             var advance = message.gameObject.AddComponent<Button>();
             advance.navigation = new Navigation { mode = Navigation.Mode.None };
             advance.transition = Selectable.Transition.None;
             advance.onClick.AddListener(AdvanceStory);
-            Box(panel, "GoldLine", 640, 510, 1280, 3, new Color32(150, 78, 55, 255));
-            Frame(panel, "NamePlate", 212, 509, 244, 48);
+            Frame(panel, "NamePlate", 212, 509, 244, 48, LanternPart.Nameplate);
             speaker = Label(panel, "Speaker", "강림차사", 212, 509, 238, 24, Gold);
             storyLine = Label(panel, "Dialogue", "", 545, 618, 892, 26, paper, 128);
             storyLine.alignment = TextAnchor.MiddleLeft;
             storyLine.lineSpacing = 1.25f;
-            ButtonAt(panel, "BeginShift", "다음", 1112, 653, 168, AdvanceStory);
+            ButtonAt(panel, "BeginShift", "다음", 1112, 653, 168, AdvanceStory, true);
         }
 
         private void PrepareStory()
@@ -141,6 +144,11 @@ namespace AfterRiver.Presentation
             officer.enabled = true;
             storyLine.fontSize = 26;
             dialogue = orders;
+            if (!state.longRun)
+            {
+                dialogue = (string[])orders.Clone();
+                dialogue[2] = "한 병에 넷, 인양은 하루 다섯 번이다. 일곱 날을 버텨라.";
+            }
             officer.texture = magistrate;
             speaker.text = "강림차사";
             chapter.text = "첫날    /    삼도천 나루";
@@ -177,29 +185,6 @@ namespace AfterRiver.Presentation
             letter.gameObject.SetActive(true);
             storyTime = SailingTime;
             ShowLine(0);
-        }
-
-        private void CollectTodaysTales()
-        {
-            taleCount = 0;
-            for (int i = 0; i < data.spirits.Length; i++)
-            {
-                var soul = data.spirits[i];
-                if (soul.firstDay != day || string.IsNullOrEmpty(soul.tale)) continue;
-                storySouls[taleCount] = i;
-                tales[taleCount++] = soul.tale;
-            }
-        }
-
-        private void ShowMemory()
-        {
-            int id = storySouls[page];
-            var soul = data.spirits[id];
-            chapter.text = $"{day}일차    /    나루에 든 넋";
-            speaker.text = soul.name;
-            memory.uvRect = Cell(soul.col, soul.row);
-            memoryLight.color = MarkTint(id);
-            if (page > 0) Play(drops[id % drops.Length], .18f);
         }
 
         private void CallMerchant()
@@ -283,6 +268,9 @@ namespace AfterRiver.Presentation
             storyLine.text = "";
             skipStory.SetActive(!isMerchant || page + 1 < LineCount);
             if (isDailyStory) ShowMemory();
+            storyLine.color = IsEncounter ? Gold : paper;
+            storyLine.alignment = IsEncounter ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft;
+            memory.raycastTarget = IsEncounter;
             gift.enabled = giftLight.enabled = !isDailyStory && !isMerchant && (page == 2 || page == 3);
             if (!isDailyStory && !isMerchant && page == 2) Play(drops[2], .24f);
             conversation.gameObject.SetActive(true);
@@ -313,8 +301,7 @@ namespace AfterRiver.Presentation
             if (isDailyStory)
             {
                 float rise = Motion ? 1 - Mathf.SmoothStep(0, 1, lineTime / .48f) : 0;
-                memory.rectTransform.anchoredPosition = memoryLight.rectTransform.anchoredPosition =
-                    At(248, 313 + sway * 3 + 46 * rise);
+                AnimateEncounter(rise, sway);
                 memory.color = new Color(1, 1, 1, 1 - rise);
                 memoryLight.rectTransform.localScale = Vector3.one * (1 + sway * .025f);
             }
@@ -331,7 +318,7 @@ namespace AfterRiver.Presentation
             while (letters < line.Length && char.IsWhiteSpace(line[letters])) letters++;
             bool pause = glyph == '.' || glyph == '?' || glyph == ',';
             nextLetter = lineTime + (pause ? .24f : .052f);
-            if (!pause && !effects.mute) writing.PlayOneShot(strokes[letters % 3], .32f);
+            if (!IsEncounter && !pause && !effects.mute) writing.PlayOneShot(strokes[letters % 3], .32f);
             if (IsTyping) storyLine.text = line.Substring(0, letters);
             else CompleteLine();
         }

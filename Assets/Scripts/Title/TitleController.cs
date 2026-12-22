@@ -239,7 +239,7 @@ namespace AfterRiver.Presentation
                     TitleAction.Depart when save.IsReadOnly => save.LoadIssue,
                     TitleAction.Depart => CanReplayTutorial ? "바로 시작하거나 튜토리얼부터 다시 배울 수 있습니다." :
                         "강림에게 첫 임무를 받고 영혼을 쓸어 담으세요.",
-                    TitleAction.Continue when CanReplayEnding => "7일 완주 기록을 유지하며 마지막 명령과 정산 결과를 다시 봅니다.",
+                    TitleAction.Continue when CanReplayEnding => "완주 기록을 유지하며 마지막 명령과 정산 결과를 다시 봅니다.",
                     TitleAction.Continue => save.Current.HasShift && save.Current.shifts[0].report == ReportStage.Settled ?
                         "정산을 마쳤습니다. 납부 내역과 남은 명전을 확인합니다." : "마지막으로 저장한 지점부터 이어갑니다.",
                     TitleAction.Settings => "화면과 소리, 인양 조작을 설정하세요.",
@@ -413,7 +413,7 @@ namespace AfterRiver.Presentation
             }
             if (shift == null)
             {
-                shift = ShiftController.Create(menu.transform.parent, hint.font, uiSound, opening);
+                shift = ShiftController.Create(menu.transform.parent, hint.font, uiSound, opening, skin);
             }
             if (action != TitleAction.Continue && !SaveNewShift(action, destination))
             {
@@ -518,7 +518,7 @@ namespace AfterRiver.Presentation
                 return profile.HasVoyage ? "옛 연습은 현재 근무와 규칙이 달라 이어갈 수 없습니다.\n기록과 설정을 보존한 채 첫 출근을 시작할 수 있습니다." : "첫 출근 후 인계 기록이 여기에 남습니다.";
             var shiftState = profile.shifts[0];
             if (shiftState.IsCleared)
-                return $"수석 차사 · 7일 완주 · 납부 {shiftState.TotalPaid}닢 · 인계 {shiftState.TotalDelivered}명 · 보유 {shiftState.wallet}닢";
+                return $"수석 차사 · {shiftState.LastDay}일 완주 · 납부 {shiftState.TotalPaid}닢 · 인계 {shiftState.TotalDelivered}명 · 보유 {shiftState.wallet}닢";
             if (shiftState.IsChoosing)
                 return $"{shiftState.day}일차 · 마개 선택 대기 · 직접 담은 넋 {shiftState.bottle.Length}명 · 품삯 {shiftState.earnings}닢";
             if (shiftState.report == ReportStage.Market)
@@ -598,6 +598,7 @@ namespace AfterRiver.Presentation
         {
             UiTheme.Apply(palette, values.colorVision);
             contrast.SetContrast(values.highContrast);
+            ApplyLanternSkin(values.highContrast, !values.reduceMotion);
             SetGroupVolume("MasterVolume", values.master);
             SetGroupVolume("BGMVolume", values.music);
             SetGroupVolume("SFXVolume", values.effects);

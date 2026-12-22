@@ -8,15 +8,17 @@ namespace AfterRiver.Presentation
     // 타이틀과 같은 1280 x 720 기준. 패널과 40자리는 한 번 만들고 배치만 갱신한다.
     public sealed partial class ShiftController
     {
-        private readonly Color ink = new Color32(6, 21, 36, 249);
+        private readonly Color ink = new Color32(25, 25, 43, 249);
         private readonly Color paper = new Color32(255, 246, 216, 255);
-        private readonly Color quiet = new Color32(169, 196, 207, 255);
+        private readonly Color quiet = new Color32(201, 194, 190, 255);
         private Color Gold => UiTheme.Get(UiRole.Selected, new Color32(255, 204, 111, 255));
         private Color Mint => UiTheme.Get(UiRole.Safe, new Color32(105, 238, 213, 255));
         private Color Panel => Pref.highContrast ? Color.black : ink;
         private Texture2D atlas, circle, halo, bottle;
         private Font font;
         private CanvasGroup letter;
+        private readonly Text[] lightTags = new Text[40];
+        private Text trialHint;
         private Text rank, money, count, guide, subtotal, details, attempt;
         private RectTransform fill, example, firstFocus, banner;
         private RawImage nextSoul;
@@ -61,11 +63,34 @@ namespace AfterRiver.Presentation
             return img;
         }
 
-        private Image Frame(Transform parent, string name, float x, float y, float w, float h)
+        private BlueLanternSkin skin;
+        private readonly Image[] slotEdges = new Image[6];
+
+        private Image Frame(Transform parent, string name, float x, float y, float w, float h,
+            LanternPart part = LanternPart.Card)
         {
-            var edge = Box(parent, name, x, y, w, h, new Color32(166, 133, 79, 255));
-            Box(edge.transform, "Ink", w / 2, h / 2, w - 4, h - 4, Panel);
-            return edge;
+            var image = Box(parent, name, x, y, w, h, Color.white);
+            skin.Dress(image, part);
+            return image;
+        }
+
+        private Image Window(Transform parent, string name, float x, float y, float w, float h)
+        {
+            var page = Frame(parent, name, x, y, w, h, LanternPart.Panel);
+            skin.HangLanterns(page.rectTransform, h >= 500);
+            return page;
+        }
+
+        private Image Dialogue(Transform parent, string id)
+        {
+            var box = Frame(parent, id, 640, 610, 1224, 204, LanternPart.Panel);
+            var page = box.transform;
+            skin.Add(page, LanternPart.Beam, 612, 5, 1236, 28);
+            skin.Add(page, LanternPart.Moon, 612, 4, 20, 18);
+            skin.Add(page, LanternPart.Lamp, 16, 55, 48, 60);
+            skin.Add(page, LanternPart.Lamp, 1208, 55, 48, 60);
+            skin.Add(page, LanternPart.Wave, 52, 166, 60, 24);
+            return box;
         }
 
         private Text Label(Transform parent, string name, string value, float x, float y, float w, int size, Color color, float height = 44)
@@ -90,14 +115,12 @@ namespace AfterRiver.Presentation
 
         private static Rect Cell(int column, int row) => new Rect(column / 12f, (2 - row) / 3f, 1 / 12f, 1 / 3f);
 
-        private Text ButtonAt(Transform parent, string name, string caption, float x, float y, float width, UnityEngine.Events.UnityAction action)
+        private Text ButtonAt(Transform parent, string name, string caption, float x, float y, float width, UnityEngine.Events.UnityAction action, bool primary = false)
         {
-            var tile = Frame(parent, name, x, y, width, 42);
-            var pad = tile.transform.GetChild(0).GetComponent<Image>();
-            pad.raycastTarget = true;
-            pad.color = Pref.highContrast ? Color.black : new Color32(21, 53, 69, 255);
+            var tile = Box(parent, name, x, y, width, 42, Color.white);
+            tile.raycastTarget = true;
             var button = tile.gameObject.AddComponent<Button>();
-            button.targetGraphic = pad;
+            skin.Bind(button, tile, primary ? LanternPart.Main : LanternPart.Button);
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             button.onClick.AddListener(() => Play(seal, .13f));
             button.onClick.AddListener(action);
@@ -154,9 +177,10 @@ namespace AfterRiver.Presentation
             halo = MakePixels("Glow", (x, y) => new Color(1, 1, 1, Mathf.Pow(Mathf.Max(0, 1 - Vector2.Distance(new Vector2(x, y), Vector2.one * 15.5f) / 16), 2)));
             bottle = MakePixels("Gourd", GourdPixel);
             Art(transform, Resources.Load<Texture2D>("FirstShift/River"), 640, 360, 1280, 720);
-            Frame(transform, "Header", 640, 46, 1232, 68);
-            rank = Label(transform, "ShiftRank", "", 138, 46, 220, 20, Gold);
-            money = Label(transform, "ShiftPay", "", 407, 38, 292, 21, paper);
+            Frame(transform, "Header", 640, 46, 1232, 68, LanternPart.Tray);
+            skin.Add(transform, LanternPart.Lamp, 49, 45, 28, 35);
+            rank = Label(transform, "ShiftRank", "", 168, 46, 194, 18, Gold);
+            money = Label(transform, "ShiftPay", "", 407, 38, 292, 19, paper);
             Box(transform, "Track", 407, 61, 262, 5, new Color32(35, 70, 79, 255));
             fill = Box(transform, "Progress", 276, 61, 262, 5, Mint).rectTransform;
             fill.pivot = new Vector2(0, .5f);
@@ -169,7 +193,7 @@ namespace AfterRiver.Presentation
             if (Application.isEditor || Debug.isDebugBuild)
                 ButtonAt(transform, "ShiftTest", "연쇄 비교", 988, 46, 100, () => ShowPopup(3));
 #endif
-            var reportLabel = ButtonAt(transform, "ShiftReport", "업무 보고", 1096, 46, 100, OpenReport);
+            var reportLabel = ButtonAt(transform, "ShiftReport", "업무 보고", 1096, 46, 100, OpenReport, true);
             reportLabel.color = Gold;
             reportButton = reportLabel.transform.parent;
             ButtonAt(transform, "ShiftPause", "일시정지", 1201, 46, 94, PauseRiver);
@@ -194,27 +218,31 @@ namespace AfterRiver.Presentation
                 markBacks[i] = Box(field, "MarkInk", x - 32, y - 15, 18, 18, ink);
                 symbols[i] = Art(field, marks[0], x - 32, y - 15, 14, 14);
                 priceBacks[i] = Box(field, "Price", x, y + 29, 33, 19, ink);
+                lightTags[i] = Label(field, "SoulLight", "", x + 37, y + 16, 24, 16, paper, 22);
                 amounts[i] = Label(field, "Fee", "", x, y + 29, 33, 15, paper, 24);
             }
             BuildFirstFocus(field);
             example = Place(field, "FirstStroke", 640, 360, 1280, 720);
             for (int i = 0; i < 3; i++)
                 Label(example, "Direction", ">>", HaulRules.X(i) + 68, 152, 52, 18, Gold);
-            banner = Box(transform, "Banner", 640, 557, 973, 38, Panel).rectTransform;
+            banner = Frame(transform, "Banner", 640, 557, 973, 38, LanternPart.Tray).rectTransform;
             riverRepeat = BuildRepeatToggle(transform, "RiverRepeat", 1166, 557, out repeatLabel, true);
             guide = Label(banner, "Guidance", "", 0, 0, 0, 18, Gold);
             guide.rectTransform.anchorMin = Vector2.zero;
             guide.rectTransform.anchorMax = Vector2.one;
             guide.rectTransform.sizeDelta = new Vector2(-8, 0);
             ButtonAt(transform, "GearInfo", "장비", 91, 557, 108, OpenSmithy);
-            Frame(transform, "Tray", 640, 648, 1232, 122);
+            Frame(transform, "Tray", 640, 648, 1232, 122, LanternPart.Tray);
             for (int i = 0; i < 6; i++)
             {
-                var tile = Frame(transform, "Charm" + i, 103 + 132 * i, 648, 124, 94);
+                var tile = Frame(transform, "Charm" + i, 103 + 132 * i, 648, 124, 94, LanternPart.Slot);
                 slots[i] = tile;
+                slotEdges[i] = skin.Add(tile.transform, LanternPart.Edge, 62, 47, 124, 94);
+                skin.Hooks(tile.transform);
                 int slot = i;
                 tile.raycastTarget = true;
                 var inspect = tile.gameObject.AddComponent<Button>();
+                skin.Bind(inspect, tile, LanternPart.Slot);
                 inspect.navigation = new Navigation { mode = Navigation.Mode.None };
                 inspect.onClick.AddListener(() => InspectEquipped(slot));
                 charmImages[i] = Art(tile.transform, atlas, 62, 26, 48, 48);
@@ -250,6 +278,9 @@ namespace AfterRiver.Presentation
             }
             stamp = Label(transform, "Posted", "", 640, 310, 420, 29, Gold);
             stamp.enabled = false;
+            var trialBand = Box(transform, "TrialBand", 640, 94, 692, 26, new Color32(12, 15, 32, 228));
+            trialHint = Label(trialBand.transform, "TrialHint", "", 346, 13, 680, 17, Gold, 26);
+            trialBand.gameObject.SetActive(false);
             BuildFeedback();
             BuildCharmAtlas();
             BuildPopup();
@@ -287,7 +318,7 @@ namespace AfterRiver.Presentation
         {
             popup = Box(transform, "Index", 640, 360, 1280, 720, new Color32(0, 9, 20, 195)).gameObject;
             popup.GetComponent<Image>().raycastTarget = true;
-            Frame(popup.transform, "Paper", 640, 360, 1080, 540);
+            Window(popup.transform, "Paper", 640, 360, 1080, 540);
             popupTitle = Label(popup.transform, "Heading", "", 640, 144, 990, 27, Gold);
             popupBody = Label(popup.transform, "Instructions", "", 640, 330, 1010, 20, paper, 302);
             icons = Place(popup.transform, "Entries", 640, 360, 1280, 720).gameObject;
@@ -295,10 +326,10 @@ namespace AfterRiver.Presentation
             {
                 int x = 292 + 348 * (i % 3), y = 216 + 86 * (i / 3);
                 int slot = i;
-                var card = Box(icons.transform, "TaleEntry" + i, x, y, 336, 76, new Color32(15, 41, 56, 255));
+                var card = Frame(icons.transform, "TaleEntry" + i, x, y, 336, 76);
                 card.raycastTarget = true;
                 var read = card.gameObject.AddComponent<Button>();
-                read.targetGraphic = card;
+                skin.Bind(read, card, LanternPart.Card);
                 read.navigation = new Navigation { mode = Navigation.Mode.None };
                 read.onClick.AddListener(() => ReadTale(slot));
                 bookIcons[i] = Art(icons.transform, atlas, x - 134, y, 48, 48);

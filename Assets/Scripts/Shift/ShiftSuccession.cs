@@ -9,11 +9,18 @@ namespace AfterRiver.Presentation
         private const float ChangeStart = 25.1f;
         private const float ChangeEnd = 28.2f;
         private const float EndOfOrder = 35.6f;
+        private const float NamePause = 10f;
+        private float orderTime;
+        private Image freedFerryman;
+        private RawImage releasedName;
+        private Text nameOnWater;
         private static readonly string[] lastLines =
         {
-            "일곱 날을 다 채웠구나.",
-            "이제 이 나루는 네가 맡아라.",
-            "……배가 왔다.",
+            "일곱 인장이 다 찍혔구나.",
+            "강림은 이 나루에 묶인 자의 이름이다.",
+            "네가 그 자리를 이었으니…\n이제 저 병에 갇힌 내 이름도 풀리겠구나.",
+            "무진아. 어서 들어와라. 밥 식는다.",
+            "……예, 어머니.",
             OpeningCommand
         };
 
@@ -72,6 +79,9 @@ namespace AfterRiver.Presentation
 
             farewell = CreateSceneGroup(stage, "Farewell");
             departing = Art(farewell.transform, magistrate, 242, 324, 360, 396);
+            freedFerryman = Box(farewell.transform, "Mujin", 242, 324, 288, 360, Color.clear);
+            releasedName = Art(stage, halo, 300, 406, 260, 145);
+            nameOnWater = Label(stage, "ReturnedName", "무   진", 640, 295, 354, 32, paper, 72);
             recruit = Box(stage, "NewReaper", 1044, 350, 240, 300, Color.white);
 
             successor = Place(stage, "Successor", 1044, 323, 384, 410);
@@ -135,7 +145,7 @@ namespace AfterRiver.Presentation
             Label(ink, "Court", "저   승   명   부", 440, 111, 640, 27, red, 52);
             Box(ink, "Rule", 440, 160, 586, 4, red);
             Label(ink, "Appointment", "수 석 차 사", 440, 244, 680, 70, new Color32(47, 23, 25, 255), 120);
-            Label(ink, "Duty", "삼도천 나루를 맡기노라", 440, 362, 640, 32, red, 62);
+            Label(ink, "Duty", "후임이 들었으니 전임의 이름을 돌려주라", 440, 362, 780, 34, red, 62);
             rollTop = BuildRod(roll);
             rollBottom = BuildRod(roll);
         }
@@ -144,14 +154,13 @@ namespace AfterRiver.Presentation
         {
             lastSpeech = CreateSceneGroup(parent, "LastSpeech");
             var panel = lastSpeech.transform;
-            var message = Box(panel, "EndingDialogue", 640, 617, 1280, 206, new Color32(3, 9, 22, 249));
+            var message = Dialogue(panel, "EndingDialogue");
             message.raycastTarget = true;
             var advance = message.gameObject.AddComponent<Button>();
             advance.transition = Selectable.Transition.None;
             advance.navigation = new Navigation { mode = Navigation.Mode.None };
             advance.onClick.AddListener(RevealLastSpeech);
-            Box(panel, "Thread", 640, 514, 1280, 3, new Color32(177, 92, 52, 255));
-            var plate = Frame(panel, "Inheritance", 212, 516, 244, 48).transform;
+            var plate = Frame(panel, "Inheritance", 212, 516, 244, 48, LanternPart.Nameplate).transform;
             nameBefore = CreateCurtain(plate, "OldName", 10);
             nameAfter = CreateCurtain(plate, "NewName", 10);
             formerTitle = Label(nameBefore, "SpeakerBefore", "강림차사", 122, 24, 238, 24, Gold);
@@ -165,7 +174,7 @@ namespace AfterRiver.Presentation
             if (!state.IsCleared || !closing || playingOrder) return;
             if (succession == null) BuildSuccession();
             playingOrder = true;
-            sceneTime = 0;
+            orderTime = sceneTime = 0;
             speechIndex = -1;
             inputFrame = Time.frameCount;
             replayOrder.SetActive(false);
@@ -234,7 +243,13 @@ namespace AfterRiver.Presentation
         private void UpdateFirstCommand(float dt)
         {
             float previousTime = sceneTime;
-            sceneTime += dt;
+            float beforeName = orderTime;
+            orderTime += dt;
+            // 교지가 걷힌 뒤 본명이 돌아오는 동안 배와 인수인계 연출의 시계만 멈춘다.
+            sceneTime = orderTime - Mathf.Clamp(orderTime - 10.4f, 0, NamePause);
+            if (beforeName < 14.5f && orderTime >= 14.5f) Play(drops[0], .36f);
+            if (beforeName < 15.2f && orderTime >= 15.2f) Play(drops[1], .28f);
+            if (beforeName < 16.3f && orderTime >= 16.3f) Play(lastBell, .24f);
             if (sceneTime >= EndOfOrder)
             {
                 FinishFirstCommand();
@@ -244,12 +259,13 @@ namespace AfterRiver.Presentation
             finalStage.alpha = Fade && ledger.gameObject.activeSelf ? Progress(t, 0, .68f) : 1;
             if (finalStage.alpha >= 1 && ledger.gameObject.activeSelf) ledger.gameObject.SetActive(false);
             float change = Movement(ChangeStart, ChangeEnd);
-            int tick = Motion ? (int)(t * 6) : 0;
+            int tick = Motion ? (int)(orderTime * 6) : 0;
             PlayEndingSounds(previousTime);
             SpeakLastCommand(change);
             AnimateGate(t);
             AnimateLastFerry(t, tick);
             AnimateSuccession(t, change, tick);
+            ReturnName();
             AnimateDecree();
             PassBottle();
             float night = Fade ? Progress(t, 31.4f, 32.86f) : t >= 32 ? 1 : 0;
@@ -278,12 +294,38 @@ namespace AfterRiver.Presentation
             if (Crossed(32.85f)) Play(lastBell, .32f);
         }
 
+        private string FinalLine(int index) =>
+            index == 0 && !state.longRun ? "일곱 날을 다 채웠구나." : lastLines[index];
+
+        private void ReturnName()
+        {
+            float t = orderTime;
+            float lift = Motion ? Progress(t, 14.5f, 16.4f) : t >= 15.2f ? 1 : 0;
+            float resolve = Fade ? Progress(t, 16.2f, 17.6f) : t >= 17 ? 1 : 0;
+            float light = Progress(t, 14.3f, 14.9f) * (1 - Progress(t, 17.2f, 18.6f));
+            releasedName.color = new Color(1, .73f, .26f, light);
+            nameOnWater.color = new Color(1, .93f, .72f, light);
+            nameOnWater.rectTransform.anchoredPosition = releasedName.rectTransform.anchoredPosition =
+                At(296 + 378 * lift, 407 - 97 * lift - 58 * Mathf.Sin(lift * Mathf.PI));
+            departing.color = new Color(1, 1, 1, 1 - resolve);
+            freedFerryman.sprite = poses[Motion ? (int)(t * 5) % poses.Length : 0];
+            freedFerryman.color = new Color(1, .92f, .75f, resolve);
+            freedFerryman.rectTransform.anchoredPosition = departing.rectTransform.anchoredPosition;
+            freedFerryman.rectTransform.localScale = departing.rectTransform.localScale;
+            float bow = Motion ? Progress(t, 19.3f, 20.3f) * (1 - Progress(t, 20.7f, 21.55f)) : 0;
+            freedFerryman.rectTransform.localRotation = Quaternion.Euler(0, 0, -9 * bow);
+        }
+
+        private static readonly float[] speechStarts = { 1.64f, 5.85f, 10.48f, 15.26f, 19.04f, 22.7f + NamePause };
+        private static readonly float[] speechEnds = { 5.12f, 9.84f, 14.86f, 18.71f, 21.84f, 31.38f + NamePause };
+
         private void SpeakLastCommand(float change)
         {
-            float t = sceneTime;
-            int line = t < 5.3f ? 0 : t < 10 ? 1 : t < 22 ? 2 : 3;
-            float start = line == 0 ? 1.64f : line == 1 ? 5.85f : line == 2 ? 10.48f : 22.7f;
-            float end = line == 0 ? 5.12f : line == 1 ? 9.84f : line == 2 ? 13.96f : 31.38f;
+            float t = orderTime;
+            int line = 0;
+            while (line + 1 < speechStarts.Length && t >= speechStarts[line + 1] - .38f) line++;
+            float start = speechStarts[line];
+            float end = speechEnds[line];
             float visibility = Fade ? Progress(t, start - .38f, start) * (1 - Progress(t, end - .4f, end)) :
                 t >= start && t < end ? 1 : 0;
             lastSpeech.alpha = visibility;
@@ -293,16 +335,22 @@ namespace AfterRiver.Presentation
                 speechIndex = line;
                 glyphCount = 0;
                 lastWords.text = "";
-                formerTitle.text = line == 3 ? "수석 차사" : "강림차사";
+                formerTitle.text = line switch
+                {
+                    3 => "강 건너 목소리",
+                    4 => "무진",
+                    5 => "수석 차사",
+                    _ => "강림차사"
+                };
             }
             SweepCurtains(nameBefore, nameAfter, 244, 48, change);
-            string sentence = lastLines[line];
+            string sentence = FinalLine(line);
             int length = Mathf.FloorToInt((t - start) / .093f);
-            if (line == 3)
+            if (line == 5)
             {
                 // 첫 문장을 들려준 뒤 침묵을 두고 이름이 바뀔 때 뒷말을 잇는다.
                 int pause = sentence.IndexOf('.') + 1;
-                length = Mathf.Min(pause, length) + Mathf.Max(0, Mathf.FloorToInt((t - 26.46f) / .123f));
+                length = Mathf.Min(pause, length) + Mathf.Max(0, Mathf.FloorToInt((t - NamePause - 26.46f) / .123f));
             }
             length = Mathf.Min(length, sentence.Length);
             if (length > glyphCount)
@@ -313,27 +361,27 @@ namespace AfterRiver.Presentation
                     writing.PlayOneShot(strokes[length % 3], .3f);
             }
             speaking = visibility > 0 && glyphCount > 0 && glyphCount < sentence.Length &&
-                (line != 3 || t < 23.6f || t > 26.46f);
+                (line != 5 || sceneTime < 23.6f || sceneTime > 26.46f);
         }
 
         private void RevealLastSpeech()
         {
             if (!playingOrder || !lastSpeech.blocksRaycasts) return;
             writing.Stop();
-            lastWords.text = lastLines[speechIndex];
+            lastWords.text = FinalLine(speechIndex);
             glyphCount = lastWords.text.Length;
         }
 
         private void AnimateGate(float t)
         {
             float open = Movement(9.9f, 12.4f) * (1 - Movement(13.1f, 15.5f));
-            float fire = Motion ? Mathf.Sin(t * 3) : 0;
+            float fire = Motion ? Mathf.Sin(orderTime * 3) : 0;
             horizon.color = new Color(.015f, .026f, .085f, .33f + .18f * open + .14f * Movement(20, 23));
             gateFire.color = new Color(1, .4f, .12f, .26f + .68f * open + .05f * fire);
             gateFire.rectTransform.localScale = Vector3.one * (.68f + open * 1.65f);
             for (int i = 0; i < reflections.Length; i++)
             {
-                float wave = Motion ? Mathf.Repeat(t * .26f + i * .0833f, 1) : i / 12f;
+                float wave = Motion ? Mathf.Repeat(orderTime * .26f + i * .0833f, 1) : i / 12f;
                 float ripple = Mathf.Sin(i * 39 + wave * 15);
                 var glint = reflections[i];
                 glint.rectTransform.anchoredPosition = At(675 + ripple * (24 + wave * 108), 413 + wave * 280);
@@ -367,9 +415,9 @@ namespace AfterRiver.Presentation
         private void AnimateSuccession(float t, float change, int tick)
         {
             int faceIndex = tick % 23 == 14 ? 3 : tick % 3;
-            if (speaking && Motion && tick % 3 != 0) faceIndex += 4;
+            if (speaking && speechIndex != 3 && Motion && tick % 3 != 0) faceIndex += 4;
             departing.uvRect = inherited.uvRect = new Rect(faceIndex / 8f, 0, .125f, 1);
-            float breath = Motion ? Mathf.Round(Mathf.Sin(t * 2.16f) * 3) : 0;
+            float breath = Motion ? Mathf.Round(Mathf.Sin(orderTime * 2.16f) * 3) : 0;
             float retreat = Movement(11.62f, 14.98f);
             farewell.alpha = 1 - Movement(13.15f, 14.95f);
             departing.rectTransform.anchoredPosition = At(241 + retreat * 434,

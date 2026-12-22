@@ -43,7 +43,7 @@ namespace AfterRiver.Presentation
             return rules.StartRun(seed, tutorial);
         }
 
-        public static ShiftController Create(Transform parent, Font gameFont, AudioSource sound, HarborOpening harbor)
+        internal static ShiftController Create(Transform parent, Font gameFont, AudioSource sound, HarborOpening harbor, BlueLanternSkin skin)
         {
             var root = new GameObject("FirstShift", typeof(RectTransform), typeof(CanvasGroup));
             root.SetActive(false);
@@ -55,6 +55,7 @@ namespace AfterRiver.Presentation
             view.layer = root.GetComponent<CanvasGroup>();
             view.rootCanvas = parent.GetComponentInParent<Canvas>().rootCanvas;
             view.harbor = harbor;
+            view.skin = skin;
             view.font = gameFont;
             view.data = JsonUtility.FromJson<FerryTable>(Resources.Load<TextAsset>("FirstShift/Ferry").text);
             view.rules = new HaulRules(view.data);
@@ -263,8 +264,12 @@ namespace AfterRiver.Presentation
             }
             if (step == Step.Paying)
             {
-                if (back || (keys != null && keys.spaceKey.wasPressedThisFrame) ||
-                    (mouse != null && mouse.leftButton.wasPressedThisFrame)) FinishPayment(true);
+                bool skip = (keys != null && keys.spaceKey.wasPressedThisFrame) ||
+                    (mouse != null && mouse.leftButton.wasPressedThisFrame);
+                if (back || (result.Continues && mouse != null && mouse.rightButton.wasPressedThisFrame))
+                    FinishPayment(true);
+                else if (skip && result.Continues) ContinuePayment();
+                else if (skip) FinishPayment(true);
                 else UpdatePayment();
                 return;
             }
@@ -323,7 +328,7 @@ namespace AfterRiver.Presentation
                         ring[index].enabled = true;
                         if (Motion) face[index].rectTransform.localScale = Vector3.one * 1.14f;
                         var info = data.spirits[state.souls[index]];
-                        guide.text = info.name + "   ·   " + info.symbol + "   ·   기본 " + info.@base + "닢     " + info.rule;
+                        guide.text = info.name + (state.HasLights ? "   ·   " + Lights.Name(info.col) + "빛" : "") + "   ·   " + info.symbol + "   ·   기본 " + info.@base + "닢     " + info.rule;
                     }
                 }
                 if (cancelDrag || !mouse.leftButton.wasPressedThisFrame || point.y < 95 || point.y > 535 || point.x < 0 || point.x > 1280) return;
@@ -333,7 +338,7 @@ namespace AfterRiver.Presentation
                     return;
                 }
                 HideReceipt();
-                fill.sizeDelta = new Vector2(262 * Mathf.Clamp01(state.earnings / (float)data.quotas[day - 1]), 5);
+                fill.sizeDelta = new Vector2(262 * Mathf.Clamp01(state.earnings / (float)state.Quota), 5);
                 if (preview) example.gameObject.SetActive(false);
                 if (hover >= 0)
                 {
@@ -353,7 +358,7 @@ namespace AfterRiver.Presentation
 
         private void Draw(Vector2 point)
         {
-            mouth.anchoredPosition = At(Mathf.Clamp(point.x + 38, 24, 1256), Mathf.Clamp(point.y - 10, 94, 476));
+            mouth.anchoredPosition = At(Mathf.Clamp(point.x + (state.HasLights ? 68 : 38), 24, 1256), Mathf.Clamp(point.y - 10, 94, 476));
             int was = rules.Count;
             if (rules.Sweep(previous.x, previous.y, point.x, point.y))
             {
@@ -392,23 +397,34 @@ namespace AfterRiver.Presentation
             if (state.gearLevels[4] > 0)
             {
                 string action = state.repeatBottleChoice ? "자동 " + BottleAction : "마개 선택";
-                guide.text = $"놓으면 {action}   ·   그대로 인계 시 {result.Pay}닢";
+                guide.text = $"놓으면 {action}   ·   그대로 인계 시 {result.Pay}닢{(result.Continues ? " 이상" : "")}";
                 if (state.repeatBottleChoice && state.lastBottleOpen) guide.text += "   ·   실패 확률 25%";
             }
             count.text = $"직접 {rules.Count} / {rules.Limit}   ·   추가 {result.collected - rules.Count}명   ·   수당 +{result.allowance}닢";
             if (result.chains > 0 && state.gearLevels[4] == 0)
-                guide.text = $"놓으면 {result.chains}연쇄   ·   주변 넋 +{result.collected - result.initial}명   ·   합계 {result.Pay}닢";
+                guide.text = result.Continues ? $"놓으면 {result.chains}연쇄 이상   ·   최소 {result.Pay}닢   ·   조건이 맞으면 계속 인양" :
+                    $"놓으면 {result.chains}연쇄   ·   주변 넋 +{result.collected - result.initial}명   ·   합계 {result.Pay}닢";
             subtotal.text = Formula(result.percent);
             details.text = "기본 " + result.principal + "닢    ·    물품 +" + result.percent + "%";
             for (int i = 0; i < charms.Length; i++)
             {
                 knots[i].enabled = (result.lit & 1 << i) != 0;
-                slots[i].color = knots[i].enabled ? Gold : quiet;
-                slotValue[i].text = knots[i].enabled ? data.charms[charms[i] - 1].Effect : "조건 미달";
+                slotEdges[i].color = knots[i].enabled ? Gold : Color.clear;
+                ShowCharmResult(i);
             }
         }
 
-        private string Formula(int percent) => $"{result.Subtotal}닢 × {1 + percent / 100f:F2} = {result.Subtotal * (100 + percent) / 100}닢";
+        private void ShowCharmResult(int i)
+        {
+            bool missed = (result.missed & (1 << i)) != 0;
+            var item = data.charms[charms[i] - 1];
+            slotValue[i].color = missed ? Danger : Mint;
+            slotValue[i].text = missed ? $"품삯 -{item.loss}%" : (result.lit & (1 << i)) != 0 ? item.Effect : "조건 미달";
+        }
+
+        private string Formula(int percent) => result.Loss == 0 ?
+            $"{result.Subtotal}닢 × {1 + percent / 100f:F2} = {result.PayAt(percent)}닢" :
+            $"{(long)result.Subtotal * (100 + percent) / 100}닢 -{result.Loss}% = {result.PayAt(percent)}닢";
 
         private void RetryFirstHaul()
         {
@@ -500,8 +516,10 @@ namespace AfterRiver.Presentation
             face[i].rectTransform.anchoredPosition = At(HaulRules.X(i), HaulRules.Y(i));
             face[i].rectTransform.localScale = Vector3.one;
             symbols[i].texture = marks[id % 3];
-            var tint = MarkTint(id);
-            symbols[i].color = Pref.highContrast ? Color.white : tint;
+            var tint = state.HasLights ? MarkTint(Lights.Hue(id)) : MarkTint(id);
+            lightTags[i].text = state.HasLights ? Lights.Name(id) : "";
+            lightTags[i].color = Pref.highContrast ? Color.white : tint;
+            symbols[i].color = state.HasLights || Pref.highContrast ? Color.white : tint;
             shine[i].color = tint;
             ring[i].enabled = false;
             ring[i].color = Gold;
@@ -526,8 +544,10 @@ namespace AfterRiver.Presentation
             hover = -1;
             vessel.SetActive(false);
             foreach (var segment in trail) segment.enabled = false;
+            trialHint.text = state.HasLights && day >= 5 ? $"{Trial.Name(day)}   /   직접 {Trial.Goal(day)}   ·   실패한 병만 -{Trial.Loss(day)}%" : "";
+            trialHint.color = Gold;
             rank.text = preview ? "검수   ·   " + (day == 1 ? "수습" : day == 3 ? "정식" : "선임") + " " + charms.Length + "개" : $"{state.Rank} 차사   /   {day}일차";
-            int goal = data.quotas[day - 1];
+            int goal = state.Quota;
             money.text = "오늘 품삯   " + state.earnings + " / " + goal + "닢";
             fill.sizeDelta = new Vector2(262 * Mathf.Clamp01((float)state.earnings / goal), 5);
             for (int i = 0; i < 5; i++) dots[i].color = i < 5 - state.actionId ? Gold : new Color32(69, 88, 101, 255);
@@ -539,10 +559,10 @@ namespace AfterRiver.Presentation
             {
                 bool free = i < ShiftProgress.SlotsForDay(day);
                 bool equipped = i < charms.Length;
-                slots[i].color = free ? new Color32(97, 125, 133, 255) : new Color32(61, 66, 74, 255);
-                if (!preview && (day == 3 || day == 5) && state.actionId == 0 && i == state.Slots - 1) slots[i].color = Mint;
+                slotEdges[i].color = free ? Color.clear : new Color32(54, 46, 61, 255);
+                if (!preview && (day == 3 || day == 5) && state.actionId == 0 && i == state.Slots - 1) slotEdges[i].color = Mint;
                 knots[i].enabled = equipped && lastResult.Length > 0 && (lastLit & (1 << i)) != 0;
-                if (knots[i].enabled) slots[i].color = Gold;
+                if (knots[i].enabled) slotEdges[i].color = Gold;
                 charmImages[i].enabled = equipped;
                 slotName[i].color = free ? paper : quiet;
                 slotValue[i].color = free ? Mint : Gold;
@@ -563,7 +583,7 @@ namespace AfterRiver.Presentation
             count.text = "인계 " + state.delivered + "명    ·    물품 " + charms.Length + " / " + ShiftProgress.SlotsForDay(day);
             subtotal.text = state.actionId == 0 ? $"호리병   0 / {rules.Limit}" : lastResult.Length > 0 ? lastFormula : $"남은 인양 {state.Remaining}회";
             CheckVerdict();
-            details.text = state.earnings >= goal ? "할당 달성   ·   순수입 +" + (state.earnings - goal) + "닢" :
+            details.text = state.earnings >= goal ? "할당 달성   ·   순수입 +" + state.NetIncome + "닢" :
                 "할당까지 " + (goal - state.earnings) + "닢";
             ShowHint();
         }
@@ -575,10 +595,15 @@ namespace AfterRiver.Presentation
                 guide.text = "연쇄 비교 전용   ·   왼쪽 위 초승달 넷을 쓸어 품삯을 비교하세요";
                 return;
             }
+            if (!preview && state.Shortfall == 0 && day >= 5 && state.longRun)
+            {
+                guide.text = $"할당 달성   ·   천도금 {state.Offering}닢   ·   순수입 {state.NetIncome}닢   /   업무 보고 또는 추가 인양";
+                return;
+            }
             if (!preview && state.Shortfall == 0)
             {
                 guide.text = state.Remaining == 0 ? "인양을 마쳤습니다. 위쪽의 업무 보고를 눌러 납부하세요." :
-                    $"할당 달성   ·   남은 {state.Remaining}회로 번 품삯은 모두 내 몫입니다. 지금 업무 보고를 해도 됩니다.";
+                    $"할당 달성   ·   남은 인양 {state.Remaining}회   ·   지금 업무 보고를 하거나 더 벌 수 있습니다.";
                 return;
             }
             if (!preview && state.actionId == 0 && day > 1)
@@ -628,7 +653,7 @@ namespace AfterRiver.Presentation
             popupBody.text = mode == 3 ? "같은 첫 줄을 쓸어 담으며 품삯과 소리를 비교하세요.\n본편의 영혼, 인양 횟수, 명전은 변하지 않습니다.\n[본편 복귀]를 누르면 원래 강가로 돌아갑니다." :
                 mode == 2 ? $"마우스 왼쪽 버튼으로 영혼을 쓸고 놓으세요. 한 병에 최대 {rules.Limit}명까지 담습니다.\n빛의 색과 무늬는 짝입니다. 다른 무늬도 함께 담을 수 있습니다.\n" +
                 (IsFirstHaul ? "첫 인양은 왼쪽 위 네 명을 오른쪽으로 이으세요. 틀려도 기회는 줄지 않습니다." :
-                    "달토끼를 먼저 담으면 1닢이 추가됩니다. 하루 다섯 번, 손을 놓으면 저장됩니다.") + "\n연쇄 물품은 방금 담은 넋을 보고 빈칸이 채워진 뒤 주변을 더 모읍니다. 최대 3회입니다.\n\n업무 보고 시 오늘 품삯에서 " + state.Quota + "닢을 냅니다. 미달 보고는 참수로 이어집니다.\nEsc로 드래그 취소 또는 일시정지   ·   F1 도움말\n" +
+                    "달토끼를 먼저 담으면 1닢이 추가됩니다. 하루 다섯 번, 손을 놓으면 저장됩니다.") + "\n연쇄 물품은 방금 담은 넋을 보고 빈칸이 채워진 뒤 주변을 더 모읍니다. 조건이 맞는 한 반복합니다.\n\n업무 보고 시 오늘 품삯에서 " + state.Quota + "닢을 냅니다. 미달 보고는 참수로 이어집니다.\nEsc로 드래그 취소 또는 일시정지   ·   F1 도움말\n" +
                 (Pref.numberKeys ? "1~3 무늬별 도감   ·   " : "") + (Pref.rightClickRecover ? "우클릭 취소   ·   " : "") + "Space 연출 넘기기" : "";
             for (int i = 0; i < 12; i++)
             {
@@ -637,7 +662,7 @@ namespace AfterRiver.Presentation
                 bool available = preview || soul.firstDay <= day;
                 bookIcons[i].enabled = available;
                 bookIcons[i].uvRect = Cell(id, 0);
-                bookNames[i].text = soul.name + " · " + soul.symbol + " · " + soul.@base + "닢";
+                bookNames[i].text = soul.name + (state.HasLights ? " · " + Lights.Name(id) : "") + " · " + soul.symbol + " · " + soul.@base + "닢";
                 bookTips[i].text = soul.rule;
                 bookNames[i].color = available && (filter < 0 || i % 3 == filter) ? Gold : quiet;
                 if (!available)

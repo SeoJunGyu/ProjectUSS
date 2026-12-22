@@ -88,7 +88,14 @@ namespace AfterRiver.Presentation
     {
         internal bool ReadyToHaul => step == Step.Ready;
         internal bool WaveVisible => waveTitle.text.Length > 0;
-        internal int VisibleWave => activeWave;
+        internal int VisibleWave => ChainNumber;
+        internal bool ChargingChain => Motion && activeWave > 0 && ChargeTime > 0 && !chainAnnounced;
+        internal bool ChainArtAtRest => !dim.gameObject.activeSelf && riverField.anchoredPosition == At(640, 360) &&
+            waveTitle.transform.localScale == Vector3.one && vessel.transform.localScale == Vector3.one &&
+            System.Array.TrueForAll(shockRings, item => !item.enabled) &&
+            System.Array.TrueForAll(motes, item => !item.enabled);
+        internal bool HasChainCall(int number) => ChainCall(number) != null &&
+            ChainCall(number).name == "Call" + Mathf.Min(3, number);
         internal bool PaidExactly(int earnings) => state.earnings == earnings && displayedPercent == result.percent &&
             subtotal.text == Formula(result.percent) && reward.gameObject.activeSelf && posted.text.Contains("+" + result.Pay + "닢");
         internal bool SkippedCleanly() => ClearAfterSkip();

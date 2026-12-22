@@ -80,8 +80,10 @@ namespace AfterRiver.Presentation
             RefreshStall();
             if (!animate && state.tutorialRun) ShowMarketGuide();
             if (!animate && state.promotionPending) ShowPromotion();
-            shopHint.text = day == 1 ? $"내일 할당 {data.quotas[day]}닢   ·   빈칸이 있으면 바로 장착합니다. 칸이 가득 차면 반납할 물품을 고르세요." :
-                "대장간에서 장비를 강화하거나 물품을 구매하세요. 남은 명전은 내일로 이월됩니다.";
+            shopHint.text = day == 1 ? $"내일 할당 {state.Due(day + 1)}닢   ·   빈칸이 있으면 바로 장착합니다. 칸이 가득 차면 반납할 물품을 고르세요." :
+                state.longRun && day >= 4 ? $"내일 할당 {state.Due(day + 1)}닢   ·   {Trial.Name(day + 1)}   /   직접 {Trial.Goal(day + 1)}   ·   실패 시 그 병 -{Trial.Loss(day + 1)}%" :
+                day == 3 && state.longRun ? "내일부터 무늬와 빛이 달라집니다. 오른쪽의 청·홍·금 글자로 빛을 구별하세요." :
+                $"내일 할당 {state.Due(day + 1)}닢   ·   대장간에서 장비를 강화하거나 물품을 구매하세요.";
         }
 
         private string Condition(int id) => data.charms[id - 1].condition.Replace('\n', ' ');

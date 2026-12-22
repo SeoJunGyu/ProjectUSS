@@ -44,13 +44,14 @@ namespace AfterRiver.Tests
         [Test]
         public void RefillBeforeNextCallAndChargeOnce()
         {
-            state = rules.StartDay(22, 1);
+            state = rules.StartDay(2446, 2);
             state.equipped = new[] { 25, 7 };
             var before = state.Copy();
             rules.Sweep(164, 152, 572, 152);
             var haul = rules.Preview(state, state.equipped);
-            Assert.AreEqual(3, haul.chains);
-            Assert.AreEqual(10, haul.collected);
+            Assert.AreEqual(6, haul.chains);
+            Assert.IsFalse(haul.Continues);
+            Assert.AreEqual(16, haul.collected);
             Assert.AreEqual(8, haul.percent);
             Assert.AreEqual(before.randomState, state.randomState);
             CollectionAssert.AreEqual(before.souls, state.souls);
@@ -78,6 +79,67 @@ namespace AfterRiver.Tests
             CollectionAssert.AreEqual(before.souls, next.souls);
             Assert.AreEqual(1, next.actionId);
             Assert.AreEqual(haul.Pay, next.earnings);
+        }
+
+        [Test]
+        public void ContinueUntilMissOnFinalAttempt()
+        {
+            state = rules.StartDay(404, 8);
+            state.equipped = new[] { 25, 26, 27, 28, 34, 7 };
+            state.randomState = 404;
+            for (int i = 0; i < 40; i++) state.souls[i] = (i + 4) % 12;
+            System.Array.Copy(new[] { 0, 3, 0, 1, 2, 3, 5, 4 }, state.souls, 8);
+            state.actionId = 4;
+            state.delivered = 20;
+            state.earnings = 60;
+            rules.Sweep(164, 152, 572, 152);
+            var first = rules.Preview(state, state.equipped);
+            var next = rules.Resolve(state, first);
+            Assert.IsTrue(first.Continues);
+            Assert.AreEqual(ReportStage.Executed, next.report);
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.IsTrue(next.IsValid());
+                next = rules.ContinueChain(next, first, out first);
+                Assert.IsNotNull(next);
+            }
+            Assert.AreEqual(17, first.chains);
+            Assert.IsFalse(first.Continues);
+            Assert.AreEqual(96, first.collected);
+            Assert.AreEqual(302, next.earnings);
+            Assert.AreEqual(116, next.delivered);
+            Assert.AreEqual(589250401, next.randomState);
+            Assert.AreEqual(5, next.actionId);
+            Assert.AreEqual(ReportStage.Review, next.report);
+            Assert.IsTrue(next.IsValid());
+            Assert.IsNull(rules.ContinueChain(next, first, out _));
+        }
+
+        [Test]
+        public void PerpetualCombinationUsesBoundedWorkAndOneAttempt()
+        {
+            state = rules.StartDay(48, 8);
+            state.equipped = new[] { 25, 26, 27, 34, 35, 36 };
+            rules.Sweep(164, 152, 572, 152);
+            var haul = rules.Preview(state, state.equipped);
+            var next = rules.Resolve(state, haul);
+            for (int batch = 1; batch <= 128; batch++)
+            {
+                Assert.IsTrue(haul.Continues);
+                Assert.AreEqual(batch * HaulRules.BatchSize, haul.chains);
+                Assert.AreEqual(1, next.actionId);
+                Assert.AreEqual(haul.Pay, next.earnings);
+                Assert.AreEqual(haul.collected, next.delivered);
+                Assert.IsTrue(next.IsValid());
+                if (batch < 128) next = rules.ContinueChain(next, haul, out haul);
+            }
+            var restored = JsonUtility.FromJson<ShiftProgress>(JsonUtility.ToJson(next));
+            Assert.IsTrue(restored.IsValid());
+            var shop = new MarketRules(table, rules);
+            var market = shop.Enter(restored.NextReport(ReportCommand.Open).NextReport(ReportCommand.Pay));
+            market.equipped = new[] { 1, 2, 3, 4, 5, 6 };
+            Assert.IsTrue(market.IsValid());
+            Assert.IsTrue(shop.StartTomorrow(market).IsValid());
         }
 
         [Test]

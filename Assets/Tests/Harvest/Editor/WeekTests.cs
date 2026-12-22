@@ -267,9 +267,9 @@ namespace AfterRiver.Tests
         }
 
         [Test]
-        public void SeventhPaymentEndsWork()
+        public void LegacySeventhPaymentEndsWork()
         {
-            state = rules.StartDay(56, 7);
+            state = rules.StartDay(56, 7, false);
             state.actionId = 5;
             state.earnings = 184;
             state.delivered = 24;

@@ -15,18 +15,19 @@ namespace AfterRiver.Presentation
         {
             // 12칸 도안을 두 배로 찍어 기존 24px 물품과 픽셀 크기를 맞춘다.
             var rows = Resources.Load<TextAsset>("FirstShift/ChainIcons").text.Trim().Split('\n');
-            echoAtlas = new Texture2D(144, 24, TextureFormat.RGBA32, false)
+            int width = (data.charms.Length - 24) * 24;
+            echoAtlas = new Texture2D(width, 24, TextureFormat.RGBA32, false)
                 { name = "EchoAtlas", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-            var sheet = new Color32[144 * 24];
+            var sheet = new Color32[width * 24];
             Color[] accents = { Mint, Danger, Gold, new Color32(129, 187, 255, 255), Mint, new Color32(180, 142, 255, 255) };
-            for (int j = 0; j < 6; j++)
+            for (int j = 0; j < data.charms.Length - 24; j++)
             {
-                Color tint = accents[j];
+                Color tint = j < 6 ? accents[j] : MarkTint(j - 6);
                 for (int y = 0; y < 24; y++)
                 for (int x = 0; x < 24; x++)
                 {
                     char p = rows[j][y / 2 * 12 + x / 2];
-                    sheet[(23 - y) * 144 + 24 * j + x] = p switch
+                    sheet[(23 - y) * width + 24 * j + x] = p switch
                     {
                         'w' => paper,
                         'g' => Gold,
@@ -43,8 +44,10 @@ namespace AfterRiver.Presentation
 
         private void ShowCharm(RawImage icon, FerryTable.Charm item)
         {
-            icon.texture = item.pull > 0 ? echoAtlas : atlas;
-            icon.uvRect = item.pull > 0 ? new Rect((item.col * 24 + .4f) / 144f, 0, 23.2f / 144f, 1) : Cell(item.col, item.row);
+            bool extra = item.row >= 3;
+            int index = (item.row - 3) * 12 + item.col;
+            icon.texture = extra ? echoAtlas : atlas;
+            icon.uvRect = extra ? new Rect((index * 24 + .4f) / echoAtlas.width, 0, 23.2f / echoAtlas.width, 1) : Cell(item.col, item.row);
         }
 
         private void BuildTales()
@@ -52,7 +55,7 @@ namespace AfterRiver.Presentation
             Label(icons.transform, "ReadTale", "넋을 눌러 사연을 읽어 보세요", 640, 531, 600, 16, Mint);
             talePage = Box(popup.transform, "Tale", 640, 360, 1280, 720, new Color32(1, 7, 19, 232)).gameObject;
             talePage.GetComponent<Image>().raycastTarget = true;
-            var page = Frame(talePage.transform, "Register", 640, 360, 886, 528).transform;
+            var page = Window(talePage.transform, "Register", 640, 360, 886, 528).transform;
             Art(page, halo, 443, 86, 240, 182).color = new Color(.21f, .67f, .66f, .7f);
             taleSpirit = Art(page, atlas, 443, 83, 108, 108);
             taleHeading = Label(page, "TaleName", "", 443, 166, 860, 28, Gold);
@@ -68,7 +71,7 @@ namespace AfterRiver.Presentation
         {
             var soul = data.spirits[id];
             if (!preview && day < soul.firstDay) return;
-            taleHeading.text = soul.name + "   ·   " + soul.symbol;
+            taleHeading.text = soul.name + (state.HasLights ? "   ·   " + Lights.Name(id) + "빛" : "") + "   ·   " + soul.symbol;
             taleBody.text = soul.tale;
             taleRule.text = $"기본 {soul.@base}닢   /   {soul.rule}";
             taleSpirit.uvRect = Cell(id, 0);

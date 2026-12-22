@@ -28,7 +28,7 @@ namespace AfterRiver.Presentation
             lastBell = Resources.Load<AudioClip>("FirstShift/LastBell");
             parting = Resources.Load<AudioClip>("FirstShift/Blade");
             smithy = Overlay("Smithy");
-            var page = Frame(smithy.transform, "Anvil", 640, 360, 1096, 636).transform;
+            var page = Window(smithy.transform, "Anvil", 640, 360, 1096, 636).transform;
             forgeTitle = Label(page, "SmithHeading", "", 212, 54, 362, 32, Gold, 60);
             forgeCash = Label(page, "SmithWallet", "", 891, 54, 360, 21, Mint);
             Label(page, "CraftRule", "장비는 물품 칸을 쓰지 않고 다음 날에도 유지됩니다. 새 출근을 시작하면 초기화됩니다.", 548, 103, 1008, 18, paper);
@@ -43,8 +43,7 @@ namespace AfterRiver.Presentation
             for (int i = 0; i < gearRows.Length; i++)
             {
                 int index = i;
-                var row = Box(page, "Equipment" + i, 548, 174 + i * 78, 1026, 70,
-                    Pref.highContrast ? Color.black : new Color32(14, 42, 54, 255)).rectTransform;
+                var row = Frame(page, "Equipment" + i, 548, 174 + i * 78, 1026, 70).rectTransform;
                 gearRows[i] = row;
                 gearNames[i] = Label(row, "GearName" + i, "", 102, 26, 190, 19, Gold);
                 for (int level = 0; level < 2; level++)
@@ -132,10 +131,11 @@ namespace AfterRiver.Presentation
         {
             float width = compact ? 182 : 600;
             float height = compact ? 38 : 44;
-            var row = Box(parent, id, x, y, width, height, Pref.highContrast ? Color.black : new Color32(14, 42, 54, 255));
+            var row = Frame(parent, id, x, y, width, height, LanternPart.Tray);
             row.raycastTarget = true;
-            var square = Frame(row.transform, "CheckBox", compact ? 19 : 26, height / 2, 26, 26);
-            var check = Label(square.transform, "Tick", "V", 13, 13, 24, 18, Mint, 24);
+            var square = Frame(row.transform, "CheckBox", compact ? 19 : 26, height / 2, 26, 26, LanternPart.Check);
+            var check = skin.Add(square.transform, LanternPart.Tick, 13, 13, 15, 12);
+            check.color = Mint;
             caption = Label(row.transform, id + "Label", "", compact ? 107 : 319, height / 2,
                 compact ? 138 : 538, compact ? 16 : 17, paper, height);
             caption.alignment = TextAnchor.MiddleLeft;
@@ -181,20 +181,27 @@ namespace AfterRiver.Presentation
         private void BuildCork()
         {
             corkPanel = Overlay("CorkChoice");
-            var page = Frame(corkPanel.transform, "BottlePage", 640, 360, 934, 552).transform;
-            Art(page, bottle, 112, 73, 84, 84);
-            Label(page, "CorkTitle", "도깨비 마개를 여시겠습니까?", 467, 54, 686, 30, Gold, 60);
-            corkSummary = Label(page, "InBottle", "", 467, 111, 812, 19, paper);
+            var page = Window(corkPanel.transform, "BottlePage", 640, 360, 934, 552).transform;
+            Label(page, "CorkTitle", "도깨비 마개를 여시겠습니까?", 467, 62, 686, 30, paper, 60);
+            corkSummary = Label(page, "InBottle", "", 467, 109, 812, 19, quiet);
             string[] captions = { "그대로 인계", "개방 성공  75%", "개방 실패  25%" };
             for (int i = 0; i < 3; i++)
             {
-                var box = Frame(page, "Forecast", 183 + i * 284, 221, 260, 128).transform;
-                Label(box, "Chance", captions[i], 130, 35, 248, 20, i == 2 ? Danger : Mint);
-                outcomes[i] = Label(box, "Payout" + i, "", 130, 85, 253, 24, paper, 56);
+                var box = Frame(page, "Forecast", 183 + i * 284, 222, 260, 156).transform;
+                skin.Hooks(box);
+                Art(box, bottle, i == 0 ? 130 : 113, 35, 48, 48);
+                if (i != 0)
+                {
+                    var icon = i == 1 ? LanternPart.Coin : LanternPart.Spirit;
+                    skin.Add(box, icon, 146, 38, 24, 24);
+                    skin.Add(box, icon, 167, 20, 16, 16);
+                }
+                Label(box, "Chance", captions[i], 130, 77, 248, 20, i == 2 ? Danger : i == 1 ? Mint : paper);
+                outcomes[i] = Label(box, "Payout" + i, "", 130, 117, 253, 24, paper, 56);
             }
-            corkNote = Label(page, "Risk", "", 467, 329, 876, 18, paper, 68);
+            corkNote = Label(page, "Risk", "", 467, 341, 876, 18, paper, 68);
             ButtonAt(page, "KeepBottle", "그대로 인계", 193, 407, 250, () => ChooseBottle(false));
-            ButtonAt(page, "OpenBottle", "마개 열기", 467, 407, 250, () => ChooseBottle(true)).color = Gold;
+            ButtonAt(page, "OpenBottle", "마개 열기", 467, 407, 250, () => ChooseBottle(true), true);
             ButtonAt(page, "SaveBottle", "저장 후 타이틀", 741, 407, 250, Exit);
             bottleRepeat = BuildRepeatToggle(page, "BottleRepeat", 467, 465, out var caption);
             caption.text = "이번 선택 반복   ·   강가 오른쪽에서 해제";
@@ -212,9 +219,12 @@ namespace AfterRiver.Presentation
             for (int i = 0; i < 3; i++)
             {
                 var haul = rules.Forecast(state, (BottleChoice)i);
-                outcomes[i].text = haul.chains > 0 ? $"{haul.collected}명  {haul.Pay}닢\n{haul.chains}연쇄 포함" : $"{haul.collected}명   {haul.Pay}닢";
+                outcomes[i].text = haul.Continues ? $"{haul.collected}명  {haul.Pay}닢 이상\n{haul.chains}연쇄 이상" :
+                    haul.chains > 0 ? $"{haul.collected}명  {haul.Pay}닢\n{haul.chains}연쇄 포함" : $"{haul.collected}명   {haul.Pay}닢";
                 outcomes[i].fontSize = haul.chains > 0 ? 18 : 24;
-                if (i == 0) corkSummary.text = $"직접 담은 넋 {rules.Count}명   +   장비로 모은 넋 {haul.gathered - rules.Count}명   /   남은 인양 {state.Remaining}회";
+                if (i != 0) continue;
+                corkSummary.text = $"직접 {rules.Count}명   +   장비 {haul.gathered - rules.Count}명   /   남은 인양 {state.Remaining}회";
+                if (haul.Loss > 0) corkSummary.text += $"   ·   시련 -{haul.trialLoss}%   물품 -{haul.itemLoss}% 반영";
             }
             corkNote.text = (state.gearLevels[4] == 2 ? "실패하면 절반만 남습니다." : "실패하면 이번 병의 넋이 모두 달아납니다.") +
                 $"   이미 번 {state.earnings}닢은 그대로입니다.\n어느 쪽을 선택해도 인양 기회 1회를 씁니다.";

@@ -49,15 +49,10 @@ namespace AfterRiver.Presentation
 
         private RectTransform BuildRod(Transform parent)
         {
-            var shaft = Box(parent, "Lacquer", 440, 0, 898, 22, new Color32(43, 17, 19, 255)).rectTransform;
-            Box(shaft, "Wood", 449, 8, 884, 12, new Color32(133, 49, 27, 255));
-            Box(shaft, "Light", 449, 6, 884, 4, new Color32(219, 124, 65, 255));
+            var shaft = skin.Add(parent, LanternPart.Beam, 440, 0, 898, 26).rectTransform;
+            skin.Add(shaft, LanternPart.Moon, 449, 13, 20, 18);
             foreach (int x in new[] { 22, 876 })
-            {
-                Box(shaft, "Brass", x, 11, 30, 38, new Color32(110, 62, 22, 255));
-                Box(shaft, "Brass", x, 9, 22, 30, new Color32(235, 174, 83, 255));
-                Box(shaft, "Brass", x, 5, 14, 8, paper);
-            }
+                skin.Add(shaft, LanternPart.Hook, x, 13, 18, 34);
             return shaft;
         }
 

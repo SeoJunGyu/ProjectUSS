@@ -118,8 +118,7 @@ namespace AfterRiver.Presentation
             row.details.interactable = !replacing;
             row.band.raycastTarget = !replacing;
             row.band.gameObject.SetActive(true);
-            row.band.color = applied.highContrast ? Color.black : active ?
-                new Color32(35, 53, 76, 255) : new Color32(20, 32, 56, 255);
+            skin.Dress(row.band, active ? LanternPart.Nameplate : LanternPart.Card);
             row.number.text = (index + 1).ToString("00");
             row.number.color = new Color32(251, 202, 125, 255);
             row.summary.text = RecordTitle(record);

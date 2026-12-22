@@ -51,6 +51,20 @@ namespace AfterRiver.Presentation
             return button;
         }
 
+        internal void ApplySkin(BlueLanternSkin skin)
+        {
+            if (action == TitleAction.Skip || label == null) return;
+            var image = GetComponent<Image>();
+            if (highlight != null)
+            {
+                // 보이지 않는 기본 포커스 장식은 기존 키보드 선택 범위만 유지한다.
+                foreach (var graphic in highlight.GetComponentsInChildren<Image>(true))
+                    graphic.enabled = false;
+            }
+            skin.Bind(this, image);
+            image.raycastTarget = true;
+        }
+
         internal void BindRecord(TitleAction details, Image band)
         {
             action = details;
@@ -170,7 +184,7 @@ namespace AfterRiver.Presentation
 
             highlight.SetActive(selected);
             if (label == null) return;
-            label.color = selected ? new Color32(34, 22, 36, 255) : new Color32(246, 239, 215, 255);
+            label.color = selected ? Color.white : new Color32(246, 239, 215, 255);
         }
     }
 }

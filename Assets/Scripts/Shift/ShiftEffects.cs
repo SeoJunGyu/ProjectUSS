@@ -71,6 +71,7 @@ namespace AfterRiver.Presentation
             fallbackStart = Time.unscaledTimeAsDouble;
             stamped = false;
             displayedPercent = slotIndex = 0;
+            trialHint.transform.parent.gameObject.SetActive(false);
             StartSuction();
             foreach (var seg in trail) seg.enabled = false;
             foreach (var r in ring) r.enabled = false;
@@ -82,13 +83,20 @@ namespace AfterRiver.Presentation
                 guide.text = $"마개가 열려 {result.gathered - result.collected}명이 달아났습니다.   ·   이전 품삯 {state.earnings - result.Pay}닢 유지";
             else if (result.Doubled)
                 guide.text = $"마개 개방 성공   ◆   {result.gathered}명 → {result.initial}명";
+            if (result.Continues)
+            {
+                guide.text = "조건을 만족하면 연쇄가 계속됩니다";
+                details.text = "Space 넘기기   ·   우클릭 / Esc 정산";
+                count.text = $"{result.chains}연쇄까지   ·   {result.collected}명   ·   {result.Pay}닢 확보";
+                subtotal.text = Formula(result.percent);
+            }
             summary.Clear();
             int noteIndex = 0;
             double cursor = arrivalTime + .10;
             for (int i = 0; i < charms.Length; i++)
             {
-                slots[i].color = quiet;
-                slotValue[i].text = (result.lit & 1 << i) == 0 ? "조건 미달" : data.charms[charms[i] - 1].Effect;
+                slotEdges[i].color = Color.clear;
+                ShowCharmResult(i);
                 knots[i].enabled = false;
                 beats[i] = -1;
                 if ((result.lit & 1 << i) == 0) continue;
@@ -101,7 +109,7 @@ namespace AfterRiver.Presentation
                     continue;
                 }
                 // 겹치는 긴 물품명 대신 총 배율을 남기고 개별 조건은 장착 칸에서 다시 확인한다.
-                if (!voices[noteIndex].mute) voices[noteIndex].PlayScheduled(started + cursor);
+                if (!result.Continues && !voices[noteIndex].mute) voices[noteIndex].PlayScheduled(started + cursor);
                 cursor += intervals[noteIndex];
                 noteIndex++;
             }
@@ -119,10 +127,26 @@ namespace AfterRiver.Presentation
                 return;
             }
             finish = cursor + (noteIndex == 0 ? .28 : .40);
+            if (result.Loss > 0) summary.Append("   ·   감액 -").Append(result.Loss).Append('%');
             lastResult = summary.Append("    ·    ").Append(result.Pay).Append("닢 인계").ToString();
             vessel.SetActive(true);
             mouth.anchoredPosition = At(640, 320);
             stamp.text = "+" + result.Pay + "닢";
+        }
+
+        private void ContinuePayment()
+        {
+            // 이전 칸 번호로 연출을 정리한 다음에만 다음 구간이 같은 버퍼를 덮어쓴다.
+            ResetPaymentVisuals();
+            for (int i = 0; i < state.souls.Length; i++) SetSoul(i, state.souls[i]);
+            var next = rules.ContinueChain(state, result, out var continued);
+            if (next == null || (!preview && !SaveProgress(next)))
+            {
+                FinishPayment(true);
+                guide.text = "연쇄 저장 실패   ·   직전 구간까지 인계했습니다.";
+                return;
+            }
+            ShowPayment(next, continued);
         }
 
         private double fallbackStart;
@@ -133,13 +157,18 @@ namespace AfterRiver.Presentation
             double wall = Time.unscaledTimeAsDouble - fallbackStart;
             if (elapsed < 0 || wall - elapsed > .1) elapsed = wall;
             AnimateSuction(elapsed);
+            if (result.Continues)
+            {
+                if (elapsed >= arrivalTime) ContinuePayment();
+                return;
+            }
             while (slotIndex < charms.Length && beats[slotIndex] <= elapsed)
             {
                 int i = slotIndex++;
                 if (beats[i] < 0) continue;
                 var c = data.charms[charms[i] - 1];
                 displayedPercent += c.percent;
-                slots[i].color = Gold;
+                slotEdges[i].color = Gold;
                 knots[i].enabled = true;
                 guide.text = c.name + "   ·   " + Condition(charms[i]) + "    품삯 +" + c.percent + "%";
                 details.text = "누적 배율   +" + displayedPercent + "%";
@@ -174,7 +203,7 @@ namespace AfterRiver.Presentation
                 Play(seal, .42f);
                 guide.text = lastResult;
                 details.text = "+" + result.Pay + "닢 인계";
-                if (state.earnings >= data.quotas[day - 1] && state.earnings - result.Pay < data.quotas[day - 1])
+                if (state.earnings >= state.Quota && state.earnings - result.Pay < state.Quota)
                     details.text = "오늘 할당 달성   ·   +" + result.Pay + "닢";
             }
             if (elapsed >= finish) FinishPayment(false);

@@ -114,7 +114,7 @@ namespace AfterRiver.Tests
         [Test]
         public void RefuseFutureVersionEvenWithValidBackup()
         {
-            string future = File.ReadAllText(slot).Replace("\"version\": 12", "\"version\": 999");
+            string future = File.ReadAllText(slot).Replace("\"version\": 13", "\"version\": 999");
             File.WriteAllText(slot, future);
             Assert.IsFalse(saves.LoadProfile());
             Assert.IsTrue(saves.IsFuture);
@@ -124,9 +124,26 @@ namespace AfterRiver.Tests
         }
 
         [Test]
+        public void LegacyWeekSurvivesVersionUpgrade()
+        {
+            var legacy = File.ReadAllText(slot).Replace("\r\n", "\n").Replace("\"version\": 13", "\"version\": 12")
+                .Replace(",\n            \"longRun\": false,\n            \"offered\": 0", "");
+            Assert.IsFalse(legacy.Contains("longRun"));
+            File.WriteAllText(slot, legacy);
+            Assert.IsTrue(saves.LoadProfile());
+            Assert.AreEqual(7, saves.Current.shifts[0].LastDay);
+            Assert.AreEqual(180, saves.Current.shifts[0].Due(7));
+            Assert.AreEqual(legacy, File.ReadAllText(slot));
+            Assert.IsTrue(saves.SaveNow(saves.Current.sequence));
+            Assert.AreEqual(legacy, File.ReadAllText(backup));
+            Assert.IsTrue(saves.LoadProfile());
+            Assert.AreEqual(7, saves.Current.shifts[0].LastDay);
+        }
+
+        [Test]
         public void MigratePreviousShiftOnlyOnCommit()
         {
-            var legacy = File.ReadAllText(slot).Replace("\r\n", "\n").Replace("\"version\": 12", "\"version\": 11")
+            var legacy = File.ReadAllText(slot).Replace("\r\n", "\n").Replace("\"version\": 13", "\"version\": 11")
                 .Replace(",\n            \"runId\": 53", "");
             File.WriteAllText(slot, legacy);
             Assert.IsTrue(saves.LoadProfile());

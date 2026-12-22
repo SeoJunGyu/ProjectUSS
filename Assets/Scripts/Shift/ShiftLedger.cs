@@ -39,7 +39,7 @@ namespace AfterRiver.Presentation
             purse = Resources.Load<AudioClip>("FirstShift/Purse");
             taxSeal = Resources.Load<AudioClip>("FirstShift/JudgmentStamp");
             pausePanel = Overlay("PausePanel");
-            var pause = Frame(pausePanel.transform, "Rest", 640, 360, 764, 350).transform;
+            var pause = Window(pausePanel.transform, "Rest", 640, 360, 764, 350).transform;
             Label(pause, "RestTitle", "일시정지", 382, 54, 520, 30, Gold);
             pauseInfo = Label(pause, "RestInfo", "", 382, 154, 718, 19, paper, 136);
             manualLabel = ButtonAt(pause, "ManualSave", "지금 저장", 148, 274, 208, SaveManually);
@@ -48,14 +48,14 @@ namespace AfterRiver.Presentation
             ButtonAt(pause, "ResumeRiver", "계속하기", 616, 274, 208, ResumeRiver);
 
             retryPanel = Overlay("RetryPanel");
-            var retry = Frame(retryPanel.transform, "RetryFrame", 640, 360, 740, 296).transform;
+            var retry = Window(retryPanel.transform, "RetryFrame", 640, 360, 740, 296).transform;
             Label(retry, "RetryTitle", "인양을 기록하지 못했습니다", 370, 54, 650, 26, Gold);
             retryNote = Label(retry, "RetryNote", "", 370, 135, 694, 18, paper, 102);
             ButtonAt(retry, "RetryHaul", "다시 시도", 253, 234, 208, RetryHaul);
             ButtonAt(retry, "CancelHaul", "취소", 487, 234, 208, CancelHaul);
 
             ledger = Overlay("DayReport").AddComponent<CanvasGroup>();
-            var page = Frame(ledger.transform, "LedgerPage", 640, 360, 920, 596).transform;
+            var page = Window(ledger.transform, "LedgerPage", 640, 360, 920, 596).transform;
             Box(page, "Spine", 24, 298, 6, 592, new Color32(126, 56, 48, 255));
             for (int i = 0; i < 6; i++) Box(page, "Thread", 20, 58 + i * 96, 34, 5, Gold);
             ledgerRank = Label(page, "LedgerRank", "수습 차사   /   첫날", 159, 50, 224, 18, quiet);
@@ -65,7 +65,7 @@ namespace AfterRiver.Presentation
             reportStats = Label(page, "ReportStats", "", 460, 129, 790, 20, paper);
             Box(page, "Divider", 470, 266, 2, 185, new Color32(73, 96, 100, 255));
             gross = AmountRow(page, "TodayGross", "오늘 품삯", 78, 195, paper);
-            levy = AmountRow(page, "QuotaDue", "할당 납부", 78, 264, paper);
+            levy = AmountRow(page, "QuotaDue", "오늘 납부", 78, 264, paper);
             takeHome = AmountRow(page, "NetPay", "순수입", 78, 334, Mint);
             oldBalance = AmountRow(page, "OpeningWallet", "기존 보유액", 511, 195, paper);
             walletLabel = Label(page, "WalletLabel", "납부 후 보유액", 599, 258, 187, 18, quiet);
@@ -91,10 +91,10 @@ namespace AfterRiver.Presentation
             RuleLine(page, 386);
             reportStatus = Label(page, "ReportStatus", "", 460, 423, 844, 23, Gold);
             reportNote = Label(page, "ReportNote", "", 460, 465, 850, 18, paper);
-            confirmReport = ButtonAt(page, "ConfirmReport", "납부 확정", 231, 537, 208, ConfirmReport);
+            confirmReport = ButtonAt(page, "ConfirmReport", "납부 확정", 231, 537, 208, ConfirmReport, true);
             payButton = confirmReport.transform.parent.gameObject;
             returnButton = ButtonAt(page, "CancelReport", "강가로 돌아가기", 693, 537, 208, CancelReport).transform.parent.gameObject;
-            marketEntry = (RectTransform)ButtonAt(page, "EnterMarket", "장터로 이동", 344, 537, 208, EnterMarket).transform.parent;
+            marketEntry = (RectTransform)ButtonAt(page, "EnterMarket", "장터로 이동", 344, 537, 208, EnterMarket, true).transform.parent;
             reportExit = (RectTransform)ButtonAt(page, "ReportTitle", "저장 후 타이틀", 462, 537, 208, Exit).transform.parent;
         }
 
@@ -195,8 +195,8 @@ namespace AfterRiver.Presentation
             bool settled = state.report == ReportStage.Settled;
             bool shortPay = state.Shortfall > 0;
             ledgerRank.text = $"{state.Rank} 차사   /   {day}일차";
-            marketEntry.gameObject.SetActive(settled && day < 7 && !state.merchantPending);
-            reportExit.anchoredPosition = At(settled && day < 7 ? 576 : 462, 537);
+            marketEntry.gameObject.SetActive(settled && day < state.LastDay && !state.merchantPending);
+            reportExit.anchoredPosition = At(settled && day < state.LastDay ? 576 : 462, 537);
             reportTime = opening && Fade ? 0 : 1;
             ledger.alpha = reportTime;
             ledger.interactable = !opening || !Fade;
@@ -208,10 +208,14 @@ namespace AfterRiver.Presentation
             sealMark.transform.localScale = Vector3.one;
             reportHeading.text = settled ? "정산 완료" : "업무 보고";
             reportStats.text = $"인계 {state.delivered}명     /     인양 {state.actionId}회     /     남은 기회 {state.Remaining}회";
+            if (state.longRun && day % 2 == 0)
+                ledgerRank.text = $"{day}일차   /   제{day / 2}심";
+            if (state.Offering > 0)
+                reportStats.text = $"인계 {state.delivered}명   /   인양 {state.actionId}회   /   할당 {state.Quota}닢 + 천도금 {state.Offering}닢";
             gross.text = state.earnings + "닢";
             gross.rectTransform.anchoredPosition = opening && Fade ? At(168, -24) : GrossSlot;
             newBalance.transform.localScale = Vector3.one;
-            levy.text = shortPay ? "납부 불가" : "-" + state.Quota + "닢";
+            levy.text = shortPay ? "납부 불가" : "-" + state.Payment + "닢";
             levy.color = shortPay ? Danger : paper;
             takeHome.text = shortPay ? "—" : "+" + state.NetIncome + "닢";
             oldBalance.text = state.OpeningBalance + "닢";
@@ -219,13 +223,15 @@ namespace AfterRiver.Presentation
             walletLabel.text = settled ? "현재 보유액" : "납부 후 보유액";
             payButton.SetActive(!settled);
             returnButton.SetActive(!settled);
-            confirmReport.text = shortPay ? "참수 감수하고 보고" : state.Quota + "닢 납부 확정";
+            confirmReport.text = shortPay ? "참수 감수하고 보고" : state.Payment + "닢 납부 확정";
             confirmReport.color = shortPay ? Danger : paper;
             reportStatus.color = shortPay ? Danger : Mint;
             if (settled)
             {
-                reportStatus.text = day == 7 ? "납부 완료" : $"납부 완료   ·   내일 할당 {data.quotas[day]}닢";
-                reportNote.text = state.IsCleared ? "마지막 할당을 채웠다. 저승문에서 강림이 기다린다." : state.merchantPending ? "나루 건너편에서 누군가 손짓한다." :
+                reportStatus.text = day == state.LastDay ? "납부 완료" : $"납부 완료   ·   내일 할당 {state.Due(day + 1)}닢";
+                reportNote.text = state.longRun && day % 2 == 0 && !state.IsCleared ?
+                    $"제{day / 2}심 통과   ·   인장 {day / 2} / 7   ·   다음 심사는 {day + 2}일차입니다." :
+                    state.IsCleared ? "마지막 할당을 채웠다. 저승문에서 강림이 기다린다." : state.merchantPending ? "나루 건너편에서 누군가 손짓한다." :
                     "남은 명전으로 장터에서 물품을 사면 다음 인양에 배율이 붙습니다.";
             }
             else if (shortPay)
@@ -238,7 +244,7 @@ namespace AfterRiver.Presentation
                 reportStatus.text = state.Remaining > 0 ? $"지금 납부하면 남은 인양 {state.Remaining}회를 포기합니다" :
                     (state.earnings - result.Pay < state.Quota && finalHaul && result.Pay > 0 ?
                         "마지막 인양으로 할당 달성" : "오늘 인양을 모두 마쳤습니다");
-                reportNote.text = state.Remaining > 0 ? "더 인양해서 번 품삯은 전부 순수입에 더해집니다." :
+                reportNote.text = state.longRun && day >= 5 ? "할당을 넘긴 80닢까지는 내 몫입니다. 그보다 더 번 금액의 80%는 천도금으로 냅니다." : state.Remaining > 0 ? "더 인양해서 번 품삯은 전부 순수입에 더해집니다." :
                     "납부를 확정하면 순수입이 지갑에 들어갑니다.";
             }
         }
@@ -372,7 +378,7 @@ namespace AfterRiver.Presentation
             if (!inked && reportTime >= StrikeAt)
             {
                 inked = true;
-                levy.text = "-" + state.Quota + "닢";
+                levy.text = "-" + state.Payment + "닢";
                 sealDust.SetActive(true);
                 Play(taxSeal, .74f);
             }

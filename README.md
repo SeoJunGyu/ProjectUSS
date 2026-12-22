@@ -1,4 +1,4 @@
-![저승 인양소 타이틀 화면. 달빛 아래 삼도천 나루에서 저승사자가 첫 출근을 기다립니다.](Docs/Portfolio/title.png)
+![저승 인양소 로고와 달빛 아래 나룻배에서 호리병으로 영혼을 거두는 저승사자](Docs/Portfolio/after-river-banner.png)
 
 # 저승 인양소 · ProjectUSS
 

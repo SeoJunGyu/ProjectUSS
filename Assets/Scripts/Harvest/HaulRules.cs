@@ -150,6 +150,7 @@ namespace AfterRiver.Harvest
         {
             if (day < 1 || day > data.quotas.Length) throw new ArgumentOutOfRangeException(nameof(day));
             var state = new ShiftProgress { day = day, randomState = Math.Max(1, seed % int.MaxValue) };
+            state.runId = state.randomState;
             for (int i = 0; i < state.souls.Length; i++)
                 state.souls[i] = day == 1 && i < lesson.Length ? lesson[i] : Draw(state);
             return state;
@@ -359,7 +360,7 @@ namespace AfterRiver.Harvest
                 if (save.Current.HasShift)
                 {
                     var saved = save.Current.shifts[0];
-                    if (!saved.CanHaul || saved.actionId != before.actionId || saved.day != before.day) return false;
+                    if (!saved.CanHaul || saved.runId != before.runId || saved.actionId != before.actionId || saved.day != before.day) return false;
                 }
             }
 

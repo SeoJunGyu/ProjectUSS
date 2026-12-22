@@ -165,9 +165,10 @@ namespace AfterRiver.Tests
                 yield return Capture("Settled");
                 yield return Click("ReportTitle");
                 yield return new WaitForSecondsRealtime(.75f);
-                yield return Click("Ledger");
-                Check(Read("Message").Contains("보유 24닢"), "Title ledger");
-                yield return Capture("LedgerAfter");
+                yield return Click("Storage");
+                yield return Click("Manage1");
+                Check(Read("Message").Contains("보유 24닢"), "Settlement in save details");
+                yield return Capture("StorageAfter");
                 yield break;
             }
             if (stage == "report35")

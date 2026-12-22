@@ -32,6 +32,8 @@ namespace AfterRiver.Tests
             {
                 File.Delete(Path.Combine(root, name));
             }
+            foreach (var archive in Directory.GetFiles(root, "preserved-practice-*.json"))
+                File.Delete(archive);
             Directory.Delete(root);
         }
 

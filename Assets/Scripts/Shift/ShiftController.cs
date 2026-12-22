@@ -9,7 +9,7 @@ namespace AfterRiver.Presentation
 {
     public sealed partial class ShiftController : MonoBehaviour
     {
-        private enum Step { Crossing, Order, Landing, Ready, Drawing, Bottle, Paying, Popup, Paused, Report, Market, Sailing, Returning }
+        private enum Step { Crossing, Order, Landing, Ready, Drawing, Bottle, Paying, Popup, Paused, Report, Market, Sailing, Returning, Retry }
         private Step step;
         private Action returnToTitle, hideTitle;
         private GamePreferences Pref => service.Current.settings;
@@ -82,6 +82,7 @@ namespace AfterRiver.Presentation
             sealDust.SetActive(false);
             hasOrder = state.orderPending;
             if (state.report == ReportStage.Market) marketRules.RestoreStock(state);
+            retryPanel.SetActive(false);
             pausePanel.SetActive(false);
             ledger.gameObject.SetActive(false);
             reportRevision = save.Current.sequence;
@@ -163,6 +164,12 @@ namespace AfterRiver.Presentation
             }
 
             if (inputFrame == Time.frameCount) return;
+            if (step == Step.Retry)
+            {
+                if (back) CancelHaul();
+                else if (enter) RetryHaul();
+                return;
+            }
             if (smithy.activeSelf)
             {
                 UpdateSmithy(dt);
@@ -412,14 +419,12 @@ namespace AfterRiver.Presentation
                     ShowBottle();
                     return;
                 }
-                Cancel();
-                guide.text = service.Error ?? "병을 기록하지 못했습니다. 다시 담아 주세요.";
+                ShowRetry();
                 return;
             }
             if (rules.TryCommit(state, result, preview ? null : service)) return;
 
-            Cancel();
-            guide.text = service.Error ?? "다시 시도해 주세요.";
+            ShowRetry();
         }
 
         private void OnEnable()

@@ -38,7 +38,7 @@ namespace AfterRiver.Presentation
         {
             if (next == null || service.Current.sequence != reportRevision || !service.SaveShift(next))
             {
-                string message = service.Error ?? "장부가 변경되었습니다. 기록을 다시 불러오세요.";
+                string message = RetryHint;
                 if (closing) deficit.text = message;
                 else if (smithy.activeSelf) forgeNote.text = message;
                 else if (corkPanel.activeSelf) corkNote.text = message;

@@ -14,6 +14,10 @@ namespace AfterRiver.Presentation
         private AudioClip purse, taxSeal;
         private static readonly Vector2 GrossSlot = At(322, 195);
         private long reportRevision;
+        private GameObject manualSave, retryPanel;
+        private Text retryNote, manualLabel;
+        private string RetryHint => service.IsReadOnly ? "타이틀에서 기록을 다시 읽으세요." :
+            $"저장 실패 · 다시 시도하세요. 마지막 저장 {service.LastSave}";
         private const float StrikeAt = .29f;
         private readonly MaskableGraphic[] dust = new MaskableGraphic[32];
         private Texture2D dustCloud;
@@ -35,11 +39,20 @@ namespace AfterRiver.Presentation
             purse = Resources.Load<AudioClip>("FirstShift/Purse");
             taxSeal = Resources.Load<AudioClip>("FirstShift/JudgmentStamp");
             pausePanel = Overlay("PausePanel");
-            var pause = Frame(pausePanel.transform, "Rest", 640, 360, 644, 314).transform;
-            Label(pause, "RestTitle", "일시정지", 322, 54, 520, 30, Gold);
-            pauseInfo = Label(pause, "RestInfo", "", 322, 142, 605, 19, paper, 102);
-            ButtonAt(pause, "ShiftTitle", "저장 후 타이틀", 195, 247, 232, Exit);
-            ButtonAt(pause, "ResumeRiver", "계속하기", 449, 247, 232, ResumeRiver);
+            var pause = Frame(pausePanel.transform, "Rest", 640, 360, 764, 350).transform;
+            Label(pause, "RestTitle", "일시정지", 382, 54, 520, 30, Gold);
+            pauseInfo = Label(pause, "RestInfo", "", 382, 154, 718, 19, paper, 136);
+            manualLabel = ButtonAt(pause, "ManualSave", "지금 저장", 148, 274, 208, SaveManually);
+            manualSave = manualLabel.transform.parent.gameObject;
+            ButtonAt(pause, "ShiftTitle", "타이틀로", 382, 274, 208, Exit);
+            ButtonAt(pause, "ResumeRiver", "계속하기", 616, 274, 208, ResumeRiver);
+
+            retryPanel = Overlay("RetryPanel");
+            var retry = Frame(retryPanel.transform, "RetryFrame", 640, 360, 740, 296).transform;
+            Label(retry, "RetryTitle", "인양을 기록하지 못했습니다", 370, 54, 650, 26, Gold);
+            retryNote = Label(retry, "RetryNote", "", 370, 135, 694, 18, paper, 102);
+            ButtonAt(retry, "RetryHaul", "다시 시도", 253, 234, 208, RetryHaul);
+            ButtonAt(retry, "CancelHaul", "취소", 487, 234, 208, CancelHaul);
 
             ledger = Overlay("DayReport").AddComponent<CanvasGroup>();
             var page = Frame(ledger.transform, "LedgerPage", 640, 360, 920, 596).transform;
@@ -104,9 +117,45 @@ namespace AfterRiver.Presentation
             if (step != Step.Ready || closing || inputFrame == Time.frameCount) return;
             step = Step.Paused;
             inputFrame = Time.frameCount;
+            manualSave.SetActive(!preview);
+            manualLabel.text = "지금 저장";
             pauseInfo.text = preview ? "연쇄 비교 중입니다. 본편 기록은 바뀌지 않습니다." :
-                $"오늘 품삯 {state.earnings}닢    ·    남은 인양 {state.Remaining}회\n마지막으로 확정한 인양까지 저장했습니다.";
+                $"오늘 품삯 {state.earnings}닢    ·    남은 인양 {state.Remaining}회\n마지막 저장    {service.LastSave}\n확정한 인양까지 기록됩니다.";
             pausePanel.SetActive(true);
+        }
+
+        private void SaveManually()
+        {
+            if (step != Step.Paused || preview || inputFrame == Time.frameCount) return;
+            inputFrame = Time.frameCount;
+            bool success = service.SaveNow(reportRevision);
+            if (success) reportRevision = service.Current.sequence;
+            manualLabel.text = success ? "지금 저장" : "다시 시도";
+            pauseInfo.text = (success ? "저장 완료" : service.Error) + "\n마지막 저장    " + service.LastSave;
+        }
+
+        private void ShowRetry()
+        {
+            step = Step.Retry;
+            inputFrame = Time.frameCount;
+            retryNote.text = service.Error + "\n마지막 저장    " + service.LastSave + "\n취소해도 인양 기회는 줄어들지 않습니다.";
+            retryPanel.transform.SetAsLastSibling();
+            retryPanel.SetActive(true);
+        }
+
+        private void RetryHaul()
+        {
+            if (step != Step.Retry || inputFrame == Time.frameCount) return;
+            retryPanel.SetActive(false);
+            step = Step.Drawing;
+            Confirm();
+        }
+
+        private void CancelHaul()
+        {
+            if (step != Step.Retry || inputFrame == Time.frameCount) return;
+            retryPanel.SetActive(false);
+            Cancel();
         }
 
         private void ResumeRiver()
@@ -121,7 +170,7 @@ namespace AfterRiver.Presentation
         {
             if (!service.TryReport(command, reportRevision))
             {
-                var warning = service.Error ?? "근무 기록을 다시 불러오세요.";
+                var warning = RetryHint;
                 if (step == Step.Report) reportNote.text = warning;
                 else guide.text = warning;
                 return false;

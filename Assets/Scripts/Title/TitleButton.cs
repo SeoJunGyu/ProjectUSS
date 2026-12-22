@@ -7,10 +7,13 @@ namespace AfterRiver.Presentation
 {
     public enum TitleAction
     {
-        Skip, Depart, Continue, Ledger, Settings, Storage, Quit,
+        // 삭제한 장부의 직렬화 번호 3은 비워 둔다.
+        Skip, Depart, Continue, Settings = 4, Storage, Quit,
         Back, Accept, Motion = 11,
         DisplayTab, AudioTab, InputTab, Contrast, Transitions, RightClick, Numbers, EnterKey,
-        ColorPicker, Standard, Protan, Deutan, Tritan, ReplayTutorial
+        ColorPicker, Standard, Protan, Deutan, Tritan, ReplayTutorial,
+        ExportSave, ImportSave, OpenTransfer, RestoreBackup, RestoreTemp, ReloadSave, KeepMain, PreviousFile, NextFile,
+        Load1, Load2, Load3, Manage1, Manage2, Manage3, Delete1, Delete2, Delete3
     }
 
     public sealed class TitleButton : Button, ICancelHandler, IPointerMoveHandler
@@ -51,6 +54,27 @@ namespace AfterRiver.Presentation
         public void SetLabel(string message)
         {
             label.text = message;
+        }
+
+        internal void SetCompactWidth(float width)
+        {
+            ((RectTransform)transform).sizeDelta = new Vector2(width, 48);
+            label.fontSize = 18;
+            label.rectTransform.anchorMin = Vector2.zero;
+            label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+            if (highlight == null) return;
+            var rect = (RectTransform)highlight.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        internal void SetAvailable(bool available)
+        {
+            interactable = available;
+            ShowFocus(false);
+            if (!available) label.color = new Color32(134, 151, 166, 255);
         }
 
         private void NotifyClick()

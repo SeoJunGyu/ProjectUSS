@@ -171,8 +171,8 @@ namespace AfterRiver.Tests
             Check(ReadShift().IsExecuted && ReadShift().Shortfall == 36, "Failure after promotion");
             yield return Click("LeaveVerdict");
             yield return new WaitForSecondsRealtime(.95f);
-            yield return Click("Ledger");
-            yield return Capture("LastRunLedger");
+            yield return Click("Storage");
+            yield return Capture("LastRunRecords");
         }
 
         private IEnumerator CompareGear(bool same)
@@ -200,6 +200,11 @@ namespace AfterRiver.Tests
 
         private IEnumerator CheckWeek(string stage)
         {
+            if (stage.StartsWith("weekSave"))
+            {
+                yield return CheckStorage(stage);
+                yield break;
+            }
             if (stage == "weekRetry")
             {
                 yield return CheckRetry();

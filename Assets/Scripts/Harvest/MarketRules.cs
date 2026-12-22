@@ -136,6 +136,7 @@ namespace AfterRiver.Harvest
         {
             if (market.report != ReportStage.Market || market.day >= 7) return null;
             var next = hauls.StartDay(market.randomState, market.day + 1);
+            next.runId = market.runId;
             next.briefingPending = true;
             next.repeatBottleChoice = market.repeatBottleChoice;
             next.lastBottleOpen = market.lastBottleOpen;

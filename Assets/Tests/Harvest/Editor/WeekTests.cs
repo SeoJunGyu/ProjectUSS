@@ -40,6 +40,60 @@ namespace AfterRiver.Tests
         }
 
         [Test]
+        public void ReloadEachTransactionWithoutDoublePay()
+        {
+            var folder = Path.Combine(Application.temporaryCachePath, "WeekTests", Guid.NewGuid().ToString("N"));
+            var save = new SaveService(folder);
+            ShiftProgress SaveAndReload(ShiftProgress next)
+            {
+                Assert.IsNotNull(next);
+                Assert.IsTrue(save.SaveShift(next), save.Error);
+                save = new SaveService(folder);
+                Assert.IsTrue(save.LoadProfile(), save.Error);
+                var loaded = save.Current.shifts[0];
+                Assert.AreEqual(JsonUtility.ToJson(next), JsonUtility.ToJson(loaded));
+                return loaded;
+            }
+
+            try
+            {
+                var river = rules.StartDay(12);
+                river.actionId = 5;
+                river.earnings = 76;
+                river.delivered = 20;
+                var review = SaveAndReload(river.NextReport(ReportCommand.Open));
+                long revision = save.Current.sequence;
+                Assert.IsTrue(save.TryReport(ReportCommand.Pay, revision));
+                Assert.IsFalse(save.TryReport(ReportCommand.Pay, revision));
+                Assert.IsTrue(save.LoadProfile());
+                var paid = save.Current.shifts[0];
+                Assert.AreEqual(40, paid.wallet);
+                Assert.AreEqual(ReportStage.Review, review.report);
+                Assert.IsNull(paid.NextReport(ReportCommand.Pay));
+                paid.merchantPending = false;
+                var shopState = SaveAndReload(shop.Enter(paid));
+                var bought = SaveAndReload(shop.Purchase(shopState, 7));
+                var upgraded = SaveAndReload(shop.Upgrade(bought, 0));
+                var restocked = SaveAndReload(shop.Refresh(upgraded));
+                Assert.IsNull(shop.Refresh(restocked));
+                var tomorrow = SaveAndReload(shop.StartTomorrow(restocked));
+                Assert.AreEqual(7, tomorrow.wallet);
+                Assert.AreEqual(river.runId, tomorrow.runId);
+                Assert.AreEqual(20, tomorrow.previousDelivered);
+                Assert.AreEqual(2, tomorrow.day);
+
+                shopState.equipped = new[] { 1, 11, 6, 7 };
+                var exchanged = SaveAndReload(shop.Purchase(shopState, 2, 1));
+                CollectionAssert.AreEqual(new[] { 1, 2, 6, 7 }, exchanged.equipped);
+                Assert.AreEqual(30, exchanged.wallet);
+            }
+            finally
+            {
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [Test]
         public void CarryAfterShopping()
         {
             state = rules.StartDay(12);

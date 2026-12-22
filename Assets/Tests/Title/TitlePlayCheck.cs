@@ -372,12 +372,12 @@ namespace AfterRiver.Tests
             Check(!GameObject.Find("Continue").GetComponent<TitleButton>().interactable, "No save");
             yield return Capture("Title");
             yield return Press(Key.DownArrow);
-            Check(Selection == "Ledger", "Locked slot");
+            Check(Selection == "Storage", "Storage follows departure");
             yield return Press(Key.Enter);
             Check(Selection == "Back", "Keyboard submit");
-            yield return Capture("Ledger");
+            yield return Capture("StorageKeyboard");
             yield return Press(Key.Escape);
-            Check(Selection == "Ledger", "Focus restore");
+            Check(Selection == "Storage", "Focus restore");
             yield return Click("Settings");
             Check(Selection == "DisplayTab", "Open settings");
             Check(GameObject.Find("ColorTab") == null, "No separate color tab");
@@ -507,10 +507,10 @@ namespace AfterRiver.Tests
                 controller.enabled = false;
                 controller.enabled = true;
                 yield return null;
-                yield return Click("Ledger");
+                yield return Click("Storage");
                 Check(Selection == "Back", "Open " + i);
                 yield return Click("Back");
-                Check(Selection == "Ledger", "Close " + i);
+                Check(Selection == "Storage", "Close " + i);
             }
 
             Check(FindObjectsByType<SpriteRenderer>().Length == layers, "Reuse");

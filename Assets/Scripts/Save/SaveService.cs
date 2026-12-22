@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace AfterRiver.Saves
 {
-    public sealed class SaveService
+    public sealed partial class SaveService
     {
         private readonly string directory;
         private readonly string slot;
@@ -19,9 +19,10 @@ namespace AfterRiver.Saves
         public string Error { get; private set; }
         public bool IsReadOnly { get; private set; }
 
-        public SaveService(string directory)
+        public SaveService(string directory, string transferRoot = null)
         {
             this.directory = directory;
+            TransferFolder = Path.Combine(transferRoot ?? directory, "Transfer");
             slot = Path.Combine(directory, "slot.json");
             temp = Path.Combine(directory, "slot.tmp");
             backup = Path.Combine(directory, "slot.bak");
@@ -30,32 +31,29 @@ namespace AfterRiver.Saves
         public bool LoadProfile()
         {
             loaded = true;
+            legacyPractice = damaged = IsFuture = IsReadOnly = false;
+            Error = LoadIssue = lastContent = null;
+            Current = new PlayerProfile();
             try
             {
                 if (!File.Exists(slot))
                 {
-                    if (File.Exists(backup) || File.Exists(temp))
-                    {
-                        return BlockWrite("이전 저장 파일이 남아 있어 덮어쓰지 않았습니다.");
-                    }
-
-                    Current = new PlayerProfile();
-                    lastContent = null;
+                    if (HasBackup || HasPending) return BlockWrite("본문이 없습니다. 복원할 기록을 선택하세요.");
+                    return true;
                 }
-                else
+
+                lastContent = ReadText(slot);
+                if (!TryRead(lastContent, out var profile))
                 {
-                    string content = File.ReadAllText(slot);
-                    if (!TryRead(content, out PlayerProfile profile))
-                    {
-                        return BlockWrite("저장 파일의 버전이나 내용을 확인해 주세요.");
-                    }
-
-                    Current = profile;
-                    lastContent = content;
+                    IsFuture = profile != null && profile.version > PlayerProfile.CurrentVersion;
+                    damaged = !IsFuture;
+                    return BlockWrite(IsFuture ? "더 최신 게임에서 저장한 기록입니다. 게임을 업데이트하세요." :
+                        "본문이 손상되었습니다. 백업이나 이동 파일을 확인하세요.");
                 }
 
-                Error = null;
-                IsReadOnly = false;
+                Current = profile;
+                legacyPractice = profile.HasVoyage && !lastContent.Contains("\"shifts\"");
+                if (HasPending) return BlockWrite("중단된 저장이 있습니다. 중단 기록과 본문 중 하나를 선택하세요.");
                 return true;
             }
             catch (Exception e) when (IsStorageError(e))
@@ -66,7 +64,7 @@ namespace AfterRiver.Saves
 
         private bool BlockWrite(string reason)
         {
-            Error = reason;
+            Error = LoadIssue = reason;
             IsReadOnly = true;
             return false;
         }
@@ -120,7 +118,7 @@ namespace AfterRiver.Saves
         }
 
         private bool Commit(GamePreferences settings, VoyageProgress[] progress, ShiftProgress[] shifts,
-            bool resetTutorial = false)
+            bool resetTutorial = false, bool? tutorialDone = null)
         {
             var next = new PlayerProfile
             {
@@ -130,8 +128,8 @@ namespace AfterRiver.Saves
                 record = Current.record,
                 progress = progress,
                 shifts = shifts,
-                firstHaulComplete = !resetTutorial &&
-                    (Current.firstHaulComplete || (shifts.Length == 1 && shifts[0].actionId > 0))
+                firstHaulComplete = tutorialDone ?? (!resetTutorial &&
+                    (Current.firstHaulComplete || (shifts.Length == 1 && shifts[0].actionId > 0)))
             };
 
             string content = JsonUtility.ToJson(next, true);
@@ -161,7 +159,7 @@ namespace AfterRiver.Saves
                     stream.Flush(true);
                 }
 
-                string verified = File.ReadAllText(temp);
+                string verified = ReadText(temp);
                 if (verified != content || !TryRead(verified, out _))
                 {
                     Error = "임시 파일을 검증하지 못했습니다. 다시 시도하세요.";
@@ -174,14 +172,30 @@ namespace AfterRiver.Saves
                 }
                 else
                 {
-                    if (File.ReadAllText(slot) != lastContent)
+                    if (ReadText(slot) != lastContent)
                     {
                         return BlockWrite("기록이 변경됐습니다. 게임을 다시 시작해 주세요.");
                     }
 
-                    File.Replace(temp, slot, backup);
+                    // 손상된 본문을 정상 백업 위에 쓰지 않는다.
+                    if (legacyPractice)
+                    {
+                        // 연습 시절의 원본은 이후 자동 저장으로 순환하는 백업과 별도로 보관한다.
+                        File.Copy(slot, PreservePath("practice"));
+                    }
+                    if (damaged)
+                    {
+                        File.Replace(temp, slot, PreservePath("damaged"));
+                    }
+                    else
+                    {
+                        if (HasBackup && !TryRead(ReadText(backup), out _))
+                            File.Move(backup, PreservePath("backup"));
+                        File.Replace(temp, slot, backup);
+                    }
                 }
 
+                legacyPractice = false;
                 ownsTemp = false;
                 return true;
             }
@@ -231,6 +245,11 @@ namespace AfterRiver.Saves
             // 구 버전의 네 번째 탭은 화면 탭으로 연결하되 파일 검증은 원본 값으로 한다.
             string expected = JsonUtility.ToJson(profile, true).Replace("\r\n", "\n");
             // 이전 저장 본문의 엄격한 검사를 유지하고, 새 필드만 기본값으로 읽는다.
+            if (profile.version < 12 && profile.HasShift && profile.shifts[0] != null && !content.Contains("\"runId\""))
+            {
+                expected = expected.Replace(",\n            \"runId\": 0", "");
+                profile.shifts[0].runId = profile.shifts[0].randomState;
+            }
             if (profile.version < 11 && !content.Contains("\"repeatBottleChoice\""))
                 expected = expected.Replace(",\n            \"repeatBottleChoice\": false,\n            \"lastBottleOpen\": false,\n            \"dailyStoryRead\": false", "");
             if (profile.version < 10 && profile.HasShift && profile.shifts[0] != null)
@@ -345,6 +364,7 @@ namespace AfterRiver.Saves
         }
 
         private static bool IsStorageError(Exception error) =>
-            error is IOException || error is UnauthorizedAccessException || error is NotSupportedException;
+            error is IOException || error is UnauthorizedAccessException || error is NotSupportedException ||
+            error is System.Security.SecurityException;
     }
 }

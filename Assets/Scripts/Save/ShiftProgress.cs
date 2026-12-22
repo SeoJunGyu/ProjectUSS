@@ -31,6 +31,7 @@ namespace AfterRiver.Saves
         public bool repeatBottleChoice;
         public bool lastBottleOpen;
         public bool dailyStoryRead;
+        public int runId;
         public int[] souls = new int[40];
 
         public int Quota => QuotaForDay(day);
@@ -105,7 +106,7 @@ namespace AfterRiver.Saves
 
         public bool IsValid()
         {
-            if (day < 1 || day > 7 || randomState <= 0 || randomState == int.MaxValue || souls == null || souls.Length != 40 ||
+            if (runId <= 0 || day < 1 || day > 7 || randomState <= 0 || randomState == int.MaxValue || souls == null || souls.Length != 40 ||
                 actionId < 0 || actionId > DailyAttempts || gearLevels == null || gearLevels.Length != 5 ||
                 previousDelivered < 0 || previousDelivered > (day - 1) * DailyAttempts * MaxHaul || bottle == null || delivered < 0 ||
                 (gearLevels[4] == 0 && delivered < actionId) || delivered > actionId * MaxHaul || earnings < delivered * 2 || earnings > delivered * (equipped != null && equipped.Length > 0 ? 22 : 8))

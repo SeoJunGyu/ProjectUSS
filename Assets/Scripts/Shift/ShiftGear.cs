@@ -214,7 +214,7 @@ namespace AfterRiver.Presentation
             var haul = rules.Choose(state, open);
             if (!rules.TryCommit(state, haul, service))
             {
-                corkNote.text = service.Error ?? "저장에 실패했습니다. 다시 선택하세요.";
+                corkNote.text = RetryHint;
                 return;
             }
             corkPanel.SetActive(false);

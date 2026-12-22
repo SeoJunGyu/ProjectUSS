@@ -17,9 +17,10 @@ namespace AfterRiver.Presentation
             return requests;
         }
 
+        private const string OpeningCommand = "고개를 들어라. 네 이름이 이 명부에 보이느냐.";
         private static readonly string[] orders =
         {
-            "고개를 들어라. 네 이름이 이 명부에 보이느냐.",
+            OpeningCommand,
             "저승문을 넘지 못한 넋을 거둬라.\n한 놈을 넘길 때마다 네 앞으로 품삯이 찍힌다.",
             "이 호리병을 받아라. 한 번에 넷까지 담긴다.\n강에 손을 뻗을 기회는 하루 다섯 번이다.",
             "오늘 바칠 몫은 서른여섯 닢이다.\n한 닢이라도 모자라면 내 손으로 네 목을 벤다.",
@@ -34,8 +35,13 @@ namespace AfterRiver.Presentation
         };
 
         private string[] dialogue;
-        private bool isMerchant;
-        private int LineCount => isMerchant || state.tutorialRun ? dialogue.Length : dialogue.Length - 1;
+        private bool isMerchant, isDailyStory;
+        private bool NeedsDailyStory => state.briefingPending && !state.dailyStoryRead;
+        private RawImage memory, memoryLight;
+        private int[] storySouls;
+        private string[] tales;
+        private int taleCount;
+        private int LineCount => isDailyStory ? taleCount : isMerchant || state.tutorialRun ? dialogue.Length : dialogue.Length - 1;
         private Texture2D magistrate, merchant;
         private Text speaker, chapter;
         private HarborOpening harbor;
@@ -101,6 +107,10 @@ namespace AfterRiver.Presentation
             conversation = Place(stage, "Conversation", 640, 360, 1280, 720).gameObject.AddComponent<CanvasGroup>();
             Transform panel = conversation.transform;
             magistrate = Resources.Load<Texture2D>("FirstShift/Magistrate");
+            tales = new string[data.spirits.Length];
+            storySouls = new int[tales.Length];
+            memoryLight = Art(panel, halo, 248, 310, 440, 420);
+            memory = Art(panel, atlas, 248, 310, 240, 240);
             officer = Art(panel, magistrate, 243, 329, 360, 396);
             reaper = Box(panel, "SilentReaper", 1044, 349, 256, 320, Color.white);
             for (int i = 0; i < poses.Length; i++) poses[i] = harbor.GetReaperPose(i);
@@ -125,7 +135,10 @@ namespace AfterRiver.Presentation
 
         private void PrepareStory()
         {
-            isMerchant = false;
+            isDailyStory = isMerchant = false;
+            memory.enabled = memoryLight.enabled = false;
+            officer.enabled = true;
+            storyLine.fontSize = 26;
             dialogue = orders;
             officer.texture = magistrate;
             speaker.text = "강림차사";
@@ -137,6 +150,57 @@ namespace AfterRiver.Presentation
             storyTime = 0;
             page = 0;
             if (hasOrder) AnimateRiver(0);
+        }
+
+        private void PrepareDailyStory()
+        {
+            if (!NeedsDailyStory)
+            {
+                if (state.briefingPending) ShowBriefing();
+                return;
+            }
+
+            // 첫 출근은 명령과 조작에 집중하고 이튿날 배에서 첫날의 두 넋도 돌아본다.
+            taleCount = 0;
+            if (day == 2) AddTales(1);
+            AddTales(day);
+            if (taleCount == 0)
+            {
+                ShowBriefing();
+                return;
+            }
+            isMerchant = false;
+            isDailyStory = true;
+            dialogue = tales;
+            officer.enabled = false;
+            memory.enabled = memoryLight.enabled = true;
+            storyLine.fontSize = 23;
+            letter.alpha = 1;
+            letter.gameObject.SetActive(true);
+            storyTime = SailingTime;
+            ShowLine(0);
+        }
+
+        private void AddTales(int firstDay)
+        {
+            for (int i = 0; i < data.spirits.Length; i++)
+            {
+                var soul = data.spirits[i];
+                if (soul.firstDay != firstDay || string.IsNullOrEmpty(soul.tale)) continue;
+                storySouls[taleCount] = i;
+                tales[taleCount++] = soul.tale;
+            }
+        }
+
+        private void ShowMemory()
+        {
+            int id = storySouls[page];
+            var soul = data.spirits[id];
+            chapter.text = soul.firstDay == day ? $"{day}일차    /    나루에 든 넋" : "첫날의 기억    /    강을 건넌 넋";
+            speaker.text = soul.name + "의 사연";
+            memory.uvRect = Cell(soul.col, soul.row);
+            memoryLight.color = MarkTint(id);
+            if (page > 0) Play(drops[id % drops.Length], .18f);
         }
 
         private void CallMerchant()
@@ -175,8 +239,11 @@ namespace AfterRiver.Presentation
             if (t < 1) return;
             layer.interactable = true;
             inputFrame = Time.frameCount;
-            step = hasOrder ? Step.Order : Step.Ready;
-            if (hasOrder) ShowLine(0);
+            step = hasOrder || isDailyStory ? Step.Order : Step.Ready;
+            // 완주 기록은 ShowBoard에서 연출을 열었다. 정산 창이 그 위에 다시 뜨지 않게 한다.
+            if (closing) return;
+            if (hasOrder || isDailyStory) ShowLine(0);
+            else if (state.IsChoosing) ShowBottle();
             else if (state.report == AfterRiver.Saves.ReportStage.Market) ShowMarket(false);
             else if (state.report != AfterRiver.Saves.ReportStage.River && !state.IsExecuted)
                 DisplayReport(false);
@@ -211,9 +278,10 @@ namespace AfterRiver.Presentation
             letters = 0;
             nextLetter = index == 0 && Fade ? .38f : .02f;
             storyLine.text = "";
-            skipStory.SetActive(page + 1 < LineCount);
-            gift.enabled = giftLight.enabled = !isMerchant && (page == 2 || page == 3);
-            if (!isMerchant && page == 2) Play(drops[2], .24f);
+            skipStory.SetActive(isDailyStory || page + 1 < LineCount);
+            if (isDailyStory) ShowMemory();
+            gift.enabled = giftLight.enabled = !isDailyStory && !isMerchant && (page == 2 || page == 3);
+            if (!isDailyStory && !isMerchant && page == 2) Play(drops[2], .24f);
             conversation.gameObject.SetActive(true);
             AnimateConversation(0);
         }
@@ -239,6 +307,14 @@ namespace AfterRiver.Presentation
             if (IsTyping && Motion && letters % 4 != 0) frame += 4;
             officer.uvRect = new Rect(frame / 8f, 0, .125f, 1);
             float sway = Motion ? Mathf.Round(Mathf.Sin(storyTime * 2) * 3) : 0;
+            if (isDailyStory)
+            {
+                float rise = Motion ? 1 - Mathf.SmoothStep(0, 1, lineTime / .48f) : 0;
+                memory.rectTransform.anchoredPosition = memoryLight.rectTransform.anchoredPosition =
+                    At(248, 313 + sway * 3 + 46 * rise);
+                memory.color = new Color(1, 1, 1, 1 - rise);
+                memoryLight.rectTransform.localScale = Vector3.one * (1 + sway * .025f);
+            }
             officer.rectTransform.anchoredPosition = At(240 - 44 * (1 - reveal), 324 + sway);
             reaper.sprite = poses[tick % poses.Length];
             reaper.rectTransform.anchoredPosition = At(1044 + 44 * (1 - reveal), 351 - sway);
@@ -296,9 +372,13 @@ namespace AfterRiver.Presentation
             }
             float t = Fade ? Mathf.Clamp01(timer / .95f) : 1;
             Shade(t);
-            if (t >= .5f) letter.gameObject.SetActive(false);
+            if (t >= .5f && letter.gameObject.activeSelf)
+            {
+                letter.gameObject.SetActive(false);
+                if (isDailyStory) ShowBriefing();
+            }
             if (t < 1) return;
-            letter.gameObject.SetActive(false);
+            isDailyStory = false;
             step = Step.Ready;
             inputFrame = Time.frameCount;
         }

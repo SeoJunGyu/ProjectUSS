@@ -21,6 +21,7 @@ namespace AfterRiver.Harvest
             var next = settled.Copy();
             next.report = ReportStage.Market;
             next.merchantPending = false;
+            next.promotionPending = next.day == 2 || next.day == 4;
             next.stock = DrawStock(next, settled.day == 1);
             return next;
         }
@@ -35,14 +36,40 @@ namespace AfterRiver.Harvest
             return next;
         }
 
-        // 판매일은 장터를 연 날 기준이다. 추가 회수 장비가 아직 없는 동안 관련 물품은 제외한다.
+        // 판매일은 장터를 연 날 기준이다. 장비가 필요한 물품은 실제 장비 상태도 확인한다.
         public static bool CanSell(int id, int day) => id switch
         {
             3 or 5 or 20 => day >= 3,
             21 => day >= 5,
             23 or 24 => false,
+            25 or 28 => day >= 1,
+            26 => day >= 2,
+            27 or 29 or 30 => day >= 3,
             _ => id >= 1 && id <= 24
         };
+
+        public static bool CanSell(int id, ShiftProgress state)
+        {
+            if (id != 23 && id != 24) return CanSell(id, state.day);
+            var levels = state.gearLevels;
+            int possible = state.Capacity + 2 * (levels[1] + (state.day >= 2 ? levels[2] : 0));
+            if (possible >= 8) possible += 2 * levels[3];
+            if (levels[4] > 0) possible *= 2;
+            return id == 23 ? possible >= state.Capacity + 2 : possible >= 10;
+        }
+
+        public ShiftProgress Upgrade(ShiftProgress before, int index)
+        {
+            if (before.report != ReportStage.Market || (uint)index >= data.gear.Length) return null;
+            int level = before.gearLevels[index];
+            if (level >= 2) return null;
+            int cost = data.gear[index].cost[level];
+            if (before.wallet < cost) return null;
+            var next = before.Copy();
+            next.wallet -= cost;
+            next.gearLevels[index]++;
+            return next;
+        }
 
         // 이전 버전에서 뽑은 진열은 잠긴 칸만 교체한다. 보유품과 잔액은 그대로 둔다.
         public void RestoreStock(ShiftProgress state)
@@ -50,10 +77,10 @@ namespace AfterRiver.Harvest
             if (state.report != ReportStage.Market) return;
             for (int i = 0; i < state.stock.Length; i++)
             {
-                if (CanSell(state.stock[i], state.day)) continue;
+                if (CanSell(state.stock[i], state)) continue;
                 for (int id = 1; id <= data.charms.Length; id++)
                 {
-                    if (!CanSell(id, state.day) || Array.IndexOf(state.stock, id) >= 0 ||
+                    if (!CanSell(id, state) || Array.IndexOf(state.stock, id) >= 0 ||
                         Array.IndexOf(state.equipped, id) >= 0) continue;
                     state.stock[i] = id;
                     break;
@@ -67,7 +94,7 @@ namespace AfterRiver.Harvest
             int filled = 0;
             if (first)
             {
-                foreach (int id in new[] { 1, 2, 7 })
+                foreach (int id in new[] { 1, 2, 7, 25 })
                     if (Array.IndexOf(state.equipped, id) < 0) row[filled++] = id;
             }
             // 남은 후보에서 하나씩 빼므로 재추첨 반복 없이 여섯 칸이 채워진다.
@@ -75,7 +102,7 @@ namespace AfterRiver.Harvest
             int count = 0;
             for (int id = 1; id <= data.charms.Length; id++)
             {
-                if (!CanSell(id, state.day) || Array.IndexOf(state.equipped, id) >= 0 || Array.IndexOf(state.stock, id) >= 0 ||
+                if (!CanSell(id, state) || Array.IndexOf(state.equipped, id) >= 0 || Array.IndexOf(state.stock, id) >= 0 ||
                     Array.IndexOf(row, id) >= 0) continue;
                 pool[count++] = id;
             }
@@ -90,12 +117,12 @@ namespace AfterRiver.Harvest
 
         public ShiftProgress Purchase(ShiftProgress before, int id, int replace = -1)
         {
-            if (before.report != ReportStage.Market || !CanSell(id, before.day) || Array.IndexOf(before.stock, id) < 0 ||
+            if (before.report != ReportStage.Market || !CanSell(id, before) || Array.IndexOf(before.stock, id) < 0 ||
                 Array.IndexOf(before.equipped, id) >= 0) return null;
             int cost = data.charms[id - 1].cost;
             if (before.wallet < cost) return null;
             int n = before.equipped.Length;
-            bool full = n == ShiftProgress.SlotsForDay(before.day);
+            bool full = n == before.Slots;
             if (full ? replace < 0 || replace >= n : replace != -1) return null;
             var next = before.Copy();
             next.wallet -= cost;
@@ -106,11 +133,16 @@ namespace AfterRiver.Harvest
 
         public ShiftProgress StartTomorrow(ShiftProgress market)
         {
-            if (market.report != ReportStage.Market || market.day != 1) return null;
+            if (market.report != ReportStage.Market || market.day >= 7) return null;
             var next = hauls.StartDay(market.randomState, market.day + 1);
             next.briefingPending = true;
+            next.repeatBottleChoice = market.repeatBottleChoice;
+            next.lastBottleOpen = market.lastBottleOpen;
             next.wallet = market.wallet;
             next.equipped = (int[])market.equipped.Clone();
+            next.previousDelivered = market.TotalDelivered;
+            next.gearLevels = (int[])market.gearLevels.Clone();
+            if (next.day != 2) return next;
             // 첫 구매의 차이를 확인할 수 있도록 두 무늬를 첫 줄에 나란히 배치한다.
             int[] pair = { 0, 3, 0, 3, 1, 4, 4, 1 };
             Array.Copy(pair, next.souls, pair.Length);

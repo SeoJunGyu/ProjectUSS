@@ -16,7 +16,7 @@ namespace AfterRiver.Presentation
             Label(panel, "GuideHeading", "저승 장터 이용법", 443, 53, 804, 29, Gold, 56);
             marketGuideNote = Label(panel, "TakeHome", "", 443, 105, 820, 20, Mint);
             ExplainTrade(panel, 0, 1, "구매와 장착", "가격을 누르면 바로 장착됩니다. 수습 차사는 4개까지 지닐 수 있습니다.\n칸이 가득 차면 한 개를 반납해야 합니다. 반납한 물품은 환불되지 않습니다.");
-            ExplainTrade(panel, 1, 7, "품삯 보너스", "달빗은 초승달 2명 이상, 솔잎은 4명을 담을 때 발동합니다.\n둘 다 발동하면 품삯이 20% 오릅니다.  13닢 → 15닢");
+            ExplainTrade(panel, 1, 7, "품삯 보너스", "달빗은 초승달 2명 이상, 솔잎은 병을 직접 가득 채울 때 발동합니다.\n둘 다 발동하면 품삯이 20% 오릅니다.  13닢 → 15닢");
             ExplainTrade(panel, 2, 0, "진열 교체", $"하루 한 번 {MarketRules.RefreshCost}닢을 내면 진열된 물품 6개가 바뀝니다. 구매는 별도입니다.\n아무것도 사지 않고 이튿날 출근해도 남은 명전은 그대로 가져갑니다.");
             ButtonAt(panel, "CloseMarketGuide", "장터 둘러보기", 443, 471, 266, CloseMarketGuide);
         }

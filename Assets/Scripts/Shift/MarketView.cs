@@ -71,11 +71,12 @@ namespace AfterRiver.Presentation
             }
             Box(counter, "OfferStrip", 640, 601, 1142, 46, Panel);
             shopHint = Label(counter, "MarketHint", "", 640, 601, 1120, 19, paper);
-            leaveText = ButtonAt(counter, "Tomorrow", "이튿날 출근", 228, 664, 258, StartTomorrow);
+            leaveText = ButtonAt(counter, "Tomorrow", "이튿날 출근", 161, 664, 192, StartTomorrow);
             leaveText.color = Gold;
-            refreshText = ButtonAt(counter, "Restock", "", 503, 664, 258, ChangeStock);
-            ButtonAt(counter, "MarketBook", "물품 도감", 778, 664, 258, OpenCatalogue);
-            ButtonAt(counter, "MarketTitle", "저장 후 타이틀", 1053, 664, 258, Exit);
+            ButtonAt(counter, "Forge", "대장간  ·  장비 강화", 399, 664, 250, OpenSmithy).color = Mint;
+            refreshText = ButtonAt(counter, "Restock", "", 663, 664, 248, ChangeStock);
+            ButtonAt(counter, "MarketBook", "물품 도감", 903, 664, 204, OpenCatalogue);
+            ButtonAt(counter, "MarketTitle", "저장 후 타이틀", 1115, 664, 190, Exit);
             parcel = Art(counter, atlas, 0, 0, 70, 70);
             parcel.enabled = false;
             BuildMarketGuide();
@@ -120,9 +121,10 @@ namespace AfterRiver.Presentation
             {
                 int index = i;
                 swapLabels[i] = ButtonAt(panel, "Swap" + i, "", 235 + i % 2 * 422, 198 + i / 2 * 62, 398,
-                    () => CompletePurchase(index));
+                    () => SelectReturn(index));
             }
-            Label(panel, "ExchangeWarning", "선택한 물품은 즉시 반납하며 환불되지 않습니다.", 446, 368, 829, 19, Danger);
+            exchangeWarning = Label(panel, "ExchangeWarning", "", 446, 370, 829, 18, Gold);
+            exchangeButton = ButtonAt(panel, "ConfirmExchange", "교체", 169, 428, 238, ConfirmExchange);
             ButtonAt(panel, "KeepGear", "취소", 723, 428, 238, CancelExchange);
         }
 
@@ -131,7 +133,7 @@ namespace AfterRiver.Presentation
             catalogue = Overlay("ItemCatalogue");
             var panel = Frame(catalogue.transform, "Book", 640, 360, 1200, 638).transform;
             pageLabel = Label(panel, "BookPage", "", 600, 29, 1080, 24, Gold);
-            Label(panel, "BonusRule", "한 번에 발동한 물품의 보너스는 합산합니다.   12% + 8% = 품삯 20% 증가   ·   13닢 → 15닢 (소수점 버림)",
+            Label(panel, "BonusRule", "품삯 보너스는 합산합니다.   ·   연쇄는 빈칸을 채운 뒤 방금 모은 넋의 조건을 다시 확인합니다. 최대 3회입니다.",
                 600, 63, 1160, 17, paper);
             for (int i = 0; i < 12; i++)
             {
@@ -141,8 +143,8 @@ namespace AfterRiver.Presentation
                 entriesTitle[i] = Label(row, "EntryTitle" + i, "", 218, 28, 290, 17, Gold);
                 entriesRule[i] = Label(row, "EntryRule" + i, "", 218, 67, 294, 16, paper, 54);
             }
-            ButtonAt(panel, "BookPrev", "이전 장", 237, 580, 268, FlipPage);
-            ButtonAt(panel, "BookNext", "다음 장", 600, 580, 268, FlipPage);
+            ButtonAt(panel, "BookPrev", "이전 장", 237, 580, 268, () => FlipPage(-1));
+            ButtonAt(panel, "BookNext", "다음 장", 600, 580, 268, () => FlipPage(1));
             ButtonAt(panel, "BookClose", "돌아가기", 963, 580, 268, CloseCatalogue);
         }
     }

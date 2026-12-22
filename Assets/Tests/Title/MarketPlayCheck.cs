@@ -79,6 +79,7 @@ namespace AfterRiver.Tests
             }
             yield return Click("Tomorrow");
             yield return new WaitForSecondsRealtime(1.5f);
+            yield return SkipDailyTales();
             Check(GameObject.Find("DayBriefing") != null, "Mandatory second day news");
             yield return Capture("DayNews");
             yield return Click("StartHauling");
@@ -100,6 +101,7 @@ namespace AfterRiver.Tests
                 Check(Read("BagName0").Contains("해시계") && Read("Wallet").Contains("40닢"), "Buy sundial");
                 yield return Click("Tomorrow");
                 yield return new WaitForSecondsRealtime(.7f);
+                yield return SkipDailyTales();
                 yield return Capture("ContrastDay");
                 yield return Click("StartHauling");
                 for (int turn = 1; turn <= 5; turn++)
@@ -245,6 +247,7 @@ namespace AfterRiver.Tests
                 yield return Capture("RestoredMarket");
                 yield return Click("Tomorrow");
                 yield return new WaitForSecondsRealtime(2f);
+                yield return SkipDailyTales();
                 CheckScore("CrossingSong");
                 Check(Read("Spirit1").Contains("꽃각시") && Read("Spirit4").Contains("연화령"), "New spirits");
                 yield return Capture("NewDay");
@@ -257,6 +260,8 @@ namespace AfterRiver.Tests
             Check(Read("Wallet").Contains("50닢"), "Cancel trade");
             yield return Click("Buy0");
             yield return Click("Swap" + last);
+            Check(Read("Wallet").Contains("50닢"), "Selection does not charge");
+            yield return Click("ConfirmExchange");
             yield return new WaitForSecondsRealtime(.7f);
             Check(Read("BagName" + last).Contains("연지갑") && Read("Wallet").Contains("40닢"), "Trade charged once");
             yield return Capture("Swapped" + (last + 1));

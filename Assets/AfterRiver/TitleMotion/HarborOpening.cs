@@ -35,7 +35,7 @@ namespace AfterRiver.Presentation
         [SerializeField] private AudioSource music;
         [SerializeField] private AudioSource ambience;
         [SerializeField] private AudioClip riverScore;
-        public enum Score { Harbor, Judgment, River, Market }
+        public enum Score { Harbor, Judgment, River, Market, Silence }
         private AudioSource[] tracks;
         private readonly float[] gains = { .39f, .29f, .36f, .31f };
         private readonly float[] from = new float[4];
@@ -55,6 +55,7 @@ namespace AfterRiver.Presentation
         private int logoIndex;
 
         public bool HasArrived => hasArrived;
+        public AudioClip CrossingClip => crossing.clip;
 
         // 초상화와 타이틀이 같은 원본 프레임을 공유한다.
         public Sprite GetReaperPose(int frame)
@@ -105,7 +106,7 @@ namespace AfterRiver.Presentation
             for (int i = 0; i < tracks.Length; i++) from[i] = tracks[i].volume;
             selected = (int)score;
             MixScores(0);
-            if (!tracks[selected].isPlaying) tracks[selected].Play();
+            if (selected < tracks.Length && !tracks[selected].isPlaying) tracks[selected].Play();
         }
 
         private void MixScores(float t)

@@ -6,7 +6,7 @@ namespace AfterRiver.Presentation
 {
     public sealed partial class ShiftController
     {
-        private readonly Text[] orderBadges = new Text[HaulRules.HandLimit];
+        private readonly Text[] orderBadges = new Text[HaulRules.MaxDirect];
         private readonly RawImage[] sparks = new RawImage[20];
         private RectTransform estimated;
         private CanvasGroup reward;
@@ -54,8 +54,8 @@ namespace AfterRiver.Presentation
             float expected = Mathf.Clamp01((state.earnings + result.Pay) / (float)data.quotas[day - 1]);
             estimated.anchoredPosition = At(276 + current, 61);
             estimated.sizeDelta = new Vector2(Mathf.Max(0, expected * 262 - current), 5);
-            if (state.earnings < data.quotas[day - 1] && expected >= 1)
-                guide.text = "놓으면 오늘 할당 달성   ·   +" + result.Pay + "닢     /     Esc로 취소";
+            if (state.gearLevels[4] == 0 && state.earnings < data.quotas[day - 1] && expected >= 1)
+                guide.text = "놓으면 오늘 할당 달성   ·   +" + result.Pay + "닢";
         }
 
         private void ClearEstimate()
@@ -76,11 +76,16 @@ namespace AfterRiver.Presentation
             awarded = result.Pay;
             crossedGoal = state.earnings >= data.quotas[day - 1] &&
                 state.earnings - awarded < data.quotas[day - 1];
+            if (result.collected == 0)
+            {
+                guide.text = $"이번 병 0닢   ·   이전 품삯 {state.earnings}닢 유지";
+                return;
+            }
             if (skip) return;
             rewardTime = 0;
             reward.gameObject.SetActive(true);
             reward.alpha = 1;
-            posted.text = crossedGoal ? "◆   첫 할당 달성    ·    +" + awarded + "닢   ◆" :
+            posted.text = crossedGoal ? "◆   오늘 할당 달성    ·    +" + awarded + "닢   ◆" :
                 "인계 완료    +" + awarded + "닢    ·    남은 인양 " + (5 - state.actionId) + "회";
             if (crossedGoal)
             {

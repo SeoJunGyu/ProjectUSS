@@ -153,7 +153,7 @@ namespace AfterRiver.Presentation
             ledger.interactable = !opening || !Fade;
             stamping = false;
             sealDust.SetActive(false);
-            reportExit.gameObject.SetActive(!state.merchantPending);
+            reportExit.gameObject.SetActive(!state.merchantPending && !state.IsCleared);
             sealMark.SetActive(settled);
             ((RectTransform)sealMark.transform).anchoredPosition = At(789, 291);
             sealMark.transform.localScale = Vector3.one;
@@ -176,7 +176,7 @@ namespace AfterRiver.Presentation
             if (settled)
             {
                 reportStatus.text = day == 7 ? "납부 완료" : $"납부 완료   ·   내일 할당 {data.quotas[day]}닢";
-                reportNote.text = state.merchantPending ? "나루 건너편에서 누군가 손짓한다." :
+                reportNote.text = state.IsCleared ? "마지막 할당을 채웠다. 저승문에서 강림이 기다린다." : state.merchantPending ? "나루 건너편에서 누군가 손짓한다." :
                     "남은 명전으로 장터에서 물품을 사면 다음 인양에 배율이 붙습니다.";
             }
             else if (shortPay)
@@ -293,6 +293,13 @@ namespace AfterRiver.Presentation
                     float progress = Mathf.SmoothStep(0, 1, reportTime / .31f);
                     gross.rectTransform.anchoredPosition = Vector2.Lerp(At(168, -24), GrossSlot, progress);
                     if (reportTime >= .31f) ledger.interactable = true;
+                }
+                if (state.IsCleared)
+                {
+                    if (reportTime < (Motion ? 1.8f : 1)) return;
+                    step = Step.Ready;
+                    CheckVerdict();
+                    return;
                 }
                 if (state.merchantPending)
                 {

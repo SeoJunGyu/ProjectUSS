@@ -231,6 +231,20 @@ namespace AfterRiver.Saves
             // 구 버전의 네 번째 탭은 화면 탭으로 연결하되 파일 검증은 원본 값으로 한다.
             string expected = JsonUtility.ToJson(profile, true).Replace("\r\n", "\n");
             // 이전 저장 본문의 엄격한 검사를 유지하고, 새 필드만 기본값으로 읽는다.
+            if (profile.version < 11 && !content.Contains("\"repeatBottleChoice\""))
+                expected = expected.Replace(",\n            \"repeatBottleChoice\": false,\n            \"lastBottleOpen\": false,\n            \"dailyStoryRead\": false", "");
+            if (profile.version < 10 && profile.HasShift && profile.shifts[0] != null)
+            {
+                int start = expected.IndexOf(",\n            \"gearLevels\":", StringComparison.Ordinal);
+                int end = expected.IndexOf(",\n            \"souls\":", StringComparison.Ordinal);
+                if (start < 0 || end <= start) return false;
+                if (!content.Contains("\"gearLevels\"")) expected = expected.Remove(start, end - start);
+                var old = profile.shifts[0];
+                old.gearLevels = new int[5];
+                old.bottle = Array.Empty<int>();
+                old.uncorkRoll = old.previousDelivered = 0;
+                old.promotionPending = false;
+            }
             if (profile.version < 9 && !content.Contains("\"tutorialRun\"") &&
                 !content.Contains("\"orderPending\"") && !content.Contains("\"merchantPending\""))
                 expected = expected.Replace(",\n            \"tutorialRun\": false,\n            \"orderPending\": false,\n            \"merchantPending\": false", "");

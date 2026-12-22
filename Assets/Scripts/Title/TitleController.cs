@@ -123,7 +123,7 @@ namespace AfterRiver.Presentation
             applied = save.Current.settings;
             ApplyPresentation(applied);
             RefreshTitle();
-            lastChoice = firstVoyage;
+            lastChoice = CanReplayEnding ? resume : firstVoyage;
             state = ScreenState.Arrival;
             dialog.SetActive(false);
             menu.gameObject.SetActive(false);
@@ -153,20 +153,24 @@ namespace AfterRiver.Presentation
         }
 
         private bool HasRun => checkPractice ? save.Current.HasVoyage :
-            save.Current.HasShift && !save.Current.shifts[0].IsExecuted;
+            save.Current.HasShift && !save.Current.shifts[0].IsExecuted && !save.Current.shifts[0].IsCleared;
+        private bool CanReplayEnding => !checkPractice && save.Current.HasShift && save.Current.shifts[0].IsCleared;
         private bool CanReplayTutorial => !checkPractice && save.Current.firstHaulComplete;
         private bool checkPractice;
 
         private void RefreshTitle()
         {
             firstVoyage.SetLabel(save.Current.HasShift ? "새 출근 시작" : "첫 출근 시작");
-            slotLabel.text = save.Current.HasShift && save.Current.shifts[0].IsExecuted ? "참수 · 근무 종료" :
+            slotLabel.text = save.Current.HasShift && save.Current.shifts[0].IsCleared ? "수석 차사 · 완주" :
+                save.Current.HasShift && save.Current.shifts[0].IsExecuted ? "참수 · 근무 종료" :
                 save.Current.HasVoyage ? "연습 기록 보존" : "근무 기록 없음";
             foreach (var button in buttons)
                 if (button.Action == TitleAction.Ledger) button.SetLabel("근무 장부");
-            resume.interactable = HasRun;
-            slotLabel.gameObject.SetActive(!HasRun);
-            if (HasRun)
+            // 완주 기록을 불러올 때는 납부를 반복하지 않고 엔딩으로 바로 진입한다.
+            resume.SetLabel(CanReplayEnding ? "엔딩 다시 보기" : "이어하기");
+            resume.interactable = HasRun || CanReplayEnding;
+            slotLabel.gameObject.SetActive(!resume.interactable);
+            if (resume.interactable)
             {
                 resume.GetComponentInChildren<Text>(true).color = new Color32(246, 239, 215, 255);
             }
@@ -237,6 +241,7 @@ namespace AfterRiver.Presentation
                 {
                     TitleAction.Depart => CanReplayTutorial ? "바로 시작하거나 튜토리얼부터 다시 배울 수 있습니다." :
                         "강림에게 첫 임무를 받고 영혼을 쓸어 담으세요.",
+                    TitleAction.Continue when CanReplayEnding => "7일 완주 기록을 유지하며 마지막 명령과 정산 결과를 다시 봅니다.",
                     TitleAction.Continue => save.Current.HasShift && save.Current.shifts[0].report == ReportStage.Settled ?
                         "정산을 마쳤습니다. 납부 내역과 남은 명전을 확인합니다." : "마지막으로 저장한 지점부터 이어갑니다.",
                     TitleAction.Ledger => "지금까지 인계한 넋과 오늘 품삯을 확인하세요.",
@@ -422,7 +427,7 @@ namespace AfterRiver.Presentation
             opening.PlayScore(HarborOpening.Score.Harbor);
             opening.SetLogoVisible(true);
             RefreshTitle();
-            lastChoice = HasRun ? resume : firstVoyage;
+            lastChoice = resume.interactable ? resume : firstVoyage;
             ReturnToTitle();
         }
 
@@ -500,6 +505,10 @@ namespace AfterRiver.Presentation
             if (!save.Current.HasShift)
                 return save.Current.HasVoyage ? "이전 연습 기록은 보존됩니다.\n새 출근을 선택해 첫 임무를 받으세요." : "첫 출근 후 인계 기록이 여기에 남습니다.";
             var shiftState = save.Current.shifts[0];
+            if (shiftState.IsCleared)
+                return $"수석 차사 · 7일 완주 · 납부 {shiftState.TotalPaid}닢 · 인계 {shiftState.TotalDelivered}명 · 보유 {shiftState.wallet}닢";
+            if (shiftState.IsChoosing)
+                return $"{shiftState.day}일차 · 마개 선택 대기 · 직접 담은 넋 {shiftState.bottle.Length}명 · 품삯 {shiftState.earnings}닢";
             if (shiftState.report == ReportStage.Market)
                 return $"{shiftState.day}일차 장터 · 보유 {shiftState.wallet}닢 · 장착 {shiftState.equipped.Length}개";
             if (shiftState.IsExecuted)

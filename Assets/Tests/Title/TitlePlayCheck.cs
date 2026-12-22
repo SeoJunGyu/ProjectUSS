@@ -138,7 +138,7 @@ namespace AfterRiver.Tests
 
         private IEnumerator Watchdog()
         {
-            yield return new WaitForSecondsRealtime(95);
+            yield return new WaitForSecondsRealtime(110);
             Debug.LogError("[Title] Timed out");
             Application.Quit(3);
         }

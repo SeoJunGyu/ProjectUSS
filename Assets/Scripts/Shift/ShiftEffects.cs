@@ -76,19 +76,29 @@ namespace AfterRiver.Presentation
             guide.text = "호리병에 넋을 담는 중     ·     Space로 넘기기";
             subtotal.text = Formula(0);
             count.text = "기본 " + result.principal + "닢  +  수당 " + result.allowance + "닢";
-            details.text = "영혼 " + rules.Count + "명";
+            details.text = $"직접 {rules.Count}명    ·    최종 {result.collected}명";
+            if (result.Escaped)
+                guide.text = $"마개가 열려 {result.gathered - result.collected}명이 달아났습니다.   ·   이전 품삯 {state.earnings - result.Pay}닢 유지";
+            else if (result.Doubled)
+                guide.text = $"마개 개방 성공   ◆   {result.gathered}명 → {result.initial}명";
             summary.Clear();
             int noteIndex = 0;
             double cursor = arrivalTime + .10;
             for (int i = 0; i < charms.Length; i++)
             {
                 slots[i].color = quiet;
-                slotValue[i].text = (result.lit & 1 << i) == 0 ? "조건 미달" : "품삯 +" + data.charms[charms[i] - 1].percent + "%";
+                slotValue[i].text = (result.lit & 1 << i) == 0 ? "조건 미달" : data.charms[charms[i] - 1].Effect;
                 knots[i].enabled = false;
                 beats[i] = -1;
                 if ((result.lit & 1 << i) == 0) continue;
                 beats[i] = cursor;
                 var c = data.charms[charms[i] - 1];
+                if (c.pull > 0)
+                {
+                    beats[i] = -1;
+                    knots[i].enabled = !Motion;
+                    continue;
+                }
                 if (noteIndex == 0) summary.Append("품삯  ");
                 else summary.Append("  ");
                 summary.Append(c.name).Append('+').Append(c.percent).Append('%');
@@ -97,7 +107,17 @@ namespace AfterRiver.Presentation
                 noteIndex++;
             }
 
-            if (noteIndex == 0) summary.Append("기본 인계");
+            if (result.chains > 0) summary.Append("   ").Append(result.chains).Append("연쇄 +").Append(result.collected - result.initial).Append("명");
+            else if (noteIndex == 0) summary.Append("기본 인계");
+            if (result.collected == 0)
+            {
+                lastResult = $"이번 병 0닢   ·   이전 품삯 {state.earnings}닢 유지";
+                finish = arrivalTime + .32;
+                stamped = true;
+                vessel.SetActive(true);
+                mouth.anchoredPosition = At(640, 320);
+                return;
+            }
             finish = cursor + (noteIndex == 0 ? .12 : .22);
             lastResult = summary.Append("    ·    ").Append(result.Pay).Append("닢 인계").ToString();
             vessel.SetActive(true);
@@ -141,7 +161,7 @@ namespace AfterRiver.Presentation
                 }
             }
 
-            if (elapsed >= finish - .23 && Motion)
+            if (result.collected > 0 && elapsed >= finish - .23 && Motion)
             {
                 float progress = Mathf.Clamp01((float)((elapsed - finish + .23) / .23));
                 stamp.enabled = true;
@@ -155,7 +175,7 @@ namespace AfterRiver.Presentation
                 guide.text = lastResult;
                 details.text = "+" + result.Pay + "닢 인계";
                 if (state.earnings >= data.quotas[day - 1] && state.earnings - result.Pay < data.quotas[day - 1])
-                    details.text = "첫 할당 달성   ·   +" + result.Pay + "닢";
+                    details.text = "오늘 할당 달성   ·   +" + result.Pay + "닢";
             }
             if (elapsed >= finish) FinishPayment(false);
         }
@@ -197,6 +217,9 @@ namespace AfterRiver.Presentation
             if (circle != null) Destroy(circle);
             if (halo != null) Destroy(halo);
             if (bottle != null) Destroy(bottle);
+            if (silk != null) Destroy(silk);
+            if (echoAtlas != null) Destroy(echoAtlas);
+            if (bladeTrail != null) Destroy(bladeTrail);
         }
     }
 }

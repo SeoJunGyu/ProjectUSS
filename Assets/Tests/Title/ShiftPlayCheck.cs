@@ -208,6 +208,7 @@ namespace AfterRiver.Tests
             {
                 yield return Click("ConfirmReport");
                 Check(Read("SentenceHeading") == "참수", "Early execution");
+                yield return new WaitForSecondsRealtime(2.9f);
                 yield return Click("LeaveVerdict");
                 yield return new WaitForSecondsRealtime(.8f);
                 Check(!GameObject.Find("Continue").GetComponent<TitleButton>().interactable, "Cannot revive");
@@ -234,6 +235,13 @@ namespace AfterRiver.Tests
             yield return new WaitForSecondsRealtime(.55f);
             bool resume = stage == "resume";
             bool quiet = stage == "quiet";
+            if (stage.StartsWith("week"))
+            {
+                yield return CheckWeek(stage);
+                Debug.Log("[Shift] " + stage + " failures=" + failures);
+                Application.Quit(failures == 0 ? 0 : 1);
+                yield break;
+            }
             if (stage.StartsWith("shop"))
             {
                 yield return CheckMarket(stage);
@@ -271,7 +279,9 @@ namespace AfterRiver.Tests
                     yield return Press(Key.Space);
                 }
                 Check(Read("SentenceHeading") == "참수", "Execution");
+                yield return new WaitForSecondsRealtime(5.75f);
                 yield return Capture("Failure");
+                yield return new WaitForSecondsRealtime(2.9f);
                 yield return Click("LeaveVerdict");
                 yield return new WaitForSecondsRealtime(.7f);
                 Check(!GameObject.Find("Continue").GetComponent<TitleButton>().interactable, "No continue after execution");

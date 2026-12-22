@@ -29,7 +29,7 @@ namespace AfterRiver.Presentation
         private readonly RawImage[] face = new RawImage[40], shine = new RawImage[40], ring = new RawImage[40];
         private readonly RawImage[] symbols = new RawImage[40];
         private readonly Text[] amounts = new Text[40];
-        private readonly Image[] trail = new Image[4];
+        private readonly Image[] trail = new Image[HaulRules.MaxDirect];
         private readonly Text[] bookNames = new Text[12], bookTips = new Text[12];
         private readonly RawImage[] bookIcons = new RawImage[12];
         private readonly Text[] dots = new Text[5];
@@ -173,7 +173,7 @@ namespace AfterRiver.Presentation
             reportLabel.color = Gold;
             reportButton = reportLabel.transform.parent;
             ButtonAt(transform, "ShiftPause", "일시정지", 1201, 46, 94, PauseRiver);
-            var field = Place(transform, "강가", 640, 360, 1280, 720);
+            var field = riverField = Place(transform, "강가", 640, 360, 1280, 720);
             for (int i = 0; i < waves.Length; i++)
             {
                 waves[i] = Art(field, circle, 232 + i % 5 * 202, 190 + (i * 3 % 4) * 85, 48, 10);
@@ -193,7 +193,7 @@ namespace AfterRiver.Presentation
                 face[i] = Art(field, atlas, x, y, 48, 48);
                 markBacks[i] = Box(field, "MarkInk", x - 32, y - 15, 18, 18, ink);
                 symbols[i] = Art(field, marks[0], x - 32, y - 15, 14, 14);
-                Box(field, "Price", x, y + 29, 33, 19, ink);
+                priceBacks[i] = Box(field, "Price", x, y + 29, 33, 19, ink);
                 amounts[i] = Label(field, "Fee", "", x, y + 29, 33, 15, paper, 24);
             }
             BuildFirstFocus(field);
@@ -202,6 +202,7 @@ namespace AfterRiver.Presentation
                 Label(example, "Direction", ">>", HaulRules.X(i) + 68, 152, 52, 18, Gold);
             Box(transform, "Banner", 640, 557, 973, 38, Panel);
             guide = Label(transform, "Guidance", "", 640, 557, 965, 18, Gold);
+            ButtonAt(transform, "GearInfo", "장비", 91, 557, 108, OpenSmithy);
             Frame(transform, "Tray", 640, 648, 1232, 122);
             for (int i = 0; i < 6; i++)
             {
@@ -246,12 +247,14 @@ namespace AfterRiver.Presentation
             stamp = Label(transform, "Posted", "", 640, 310, 420, 29, Gold);
             stamp.enabled = false;
             BuildFeedback();
+            BuildCharmAtlas();
             BuildPopup();
             BuildLedger();
             BuildMarket();
             BuildBriefing();
-            BuildVerdict();
+            BuildGear();
             BuildStory();
+            BuildVerdict();
             BuildCurtain();
         }
 
@@ -287,7 +290,13 @@ namespace AfterRiver.Presentation
             for (int i = 0; i < 12; i++)
             {
                 int x = 292 + 348 * (i % 3), y = 216 + 86 * (i / 3);
-                Box(icons.transform, "Entry", x, y, 336, 76, new Color32(15, 41, 56, 255));
+                int slot = i;
+                var card = Box(icons.transform, "TaleEntry" + i, x, y, 336, 76, new Color32(15, 41, 56, 255));
+                card.raycastTarget = true;
+                var read = card.gameObject.AddComponent<Button>();
+                read.targetGraphic = card;
+                read.navigation = new Navigation { mode = Navigation.Mode.None };
+                read.onClick.AddListener(() => ReadTale(slot));
                 bookIcons[i] = Art(icons.transform, atlas, x - 134, y, 48, 48);
                 bookNames[i] = Label(icons.transform, "Name", "", x + 26, y - 13, 278, 19, Gold);
                 bookTips[i] = Label(icons.transform, "Rule", "", x + 26, y + 15, 278, 16, paper);
@@ -303,6 +312,7 @@ namespace AfterRiver.Presentation
                 ButtonAt(testOptions.transform, "Test" + n, n < 0 ? "본편 복귀" : n + "개", 240 + 160 * i, 480, 146, () => TryLoadout(n));
             }
 #endif
+            BuildTales();
             popup.SetActive(false);
         }
     }

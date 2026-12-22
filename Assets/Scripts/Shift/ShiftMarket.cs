@@ -49,6 +49,7 @@ namespace AfterRiver.Presentation
                 else if (replacement.activeSelf) choosePrompt.text = message;
                 else if (restockPanel.activeSelf) restockBalance.text = message;
                 else if (briefing.activeSelf) briefingNote.text = message;
+                else if (step == Step.Ready) guide.text = message;
                 else shopHint.text = message;
                 return false;
             }

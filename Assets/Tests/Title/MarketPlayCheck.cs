@@ -36,7 +36,7 @@ namespace AfterRiver.Tests
                 if (line == 3) yield return Capture("Threat");
                 yield return Click("BeginShift");
             }
-            yield return new WaitForSecondsRealtime(1.22f);
+            yield return CheckFirstTales();
             Check((GameObject.Find("FirstHaulFocus") != null) == tutorial, "Optional guide");
             yield return Capture(tutorial ? "GuidedRiver" : "FreeRiver");
             for (int i = 0; i < 5; i++)

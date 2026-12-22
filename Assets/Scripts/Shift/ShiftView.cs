@@ -18,7 +18,7 @@ namespace AfterRiver.Presentation
         private Font font;
         private CanvasGroup letter;
         private Text rank, money, count, guide, subtotal, details, attempt;
-        private RectTransform fill, example, firstFocus;
+        private RectTransform fill, example, firstFocus, banner;
         private RawImage nextSoul;
         private GameObject popup, icons, vessel, lessonPanel;
         private readonly Image[] markBacks = new Image[40];
@@ -200,8 +200,12 @@ namespace AfterRiver.Presentation
             example = Place(field, "FirstStroke", 640, 360, 1280, 720);
             for (int i = 0; i < 3; i++)
                 Label(example, "Direction", ">>", HaulRules.X(i) + 68, 152, 52, 18, Gold);
-            Box(transform, "Banner", 640, 557, 973, 38, Panel);
-            guide = Label(transform, "Guidance", "", 640, 557, 965, 18, Gold);
+            banner = Box(transform, "Banner", 640, 557, 973, 38, Panel).rectTransform;
+            riverRepeat = BuildRepeatToggle(transform, "RiverRepeat", 1166, 557, out repeatLabel, true);
+            guide = Label(banner, "Guidance", "", 0, 0, 0, 18, Gold);
+            guide.rectTransform.anchorMin = Vector2.zero;
+            guide.rectTransform.anchorMax = Vector2.one;
+            guide.rectTransform.sizeDelta = new Vector2(-8, 0);
             ButtonAt(transform, "GearInfo", "장비", 91, 557, 108, OpenSmithy);
             Frame(transform, "Tray", 640, 648, 1232, 122);
             for (int i = 0; i < 6; i++)

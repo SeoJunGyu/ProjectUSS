@@ -9,7 +9,7 @@ namespace AfterRiver.Presentation
     {
         private GameObject smithy, corkPanel, promotion;
         private Text forgeTitle, forgeCash, forgeNote, forgeBack, corkNote, corkSummary;
-        private Toggle gearRepeat, bottleRepeat;
+        private Toggle riverRepeat, bottleRepeat;
         private Text repeatLabel;
         private string BottleAction => state.lastBottleOpen ? "마개 열기" : "그대로 인계";
         private Text promotionTitle, promotionDetail, promotionSeal;
@@ -53,8 +53,7 @@ namespace AfterRiver.Presentation
                 gearPrices[i] = ButtonAt(row, "Upgrade" + i, "", 919, 35, 180, () => UpgradeGear(index));
             }
             forgeNote = Label(page, "ForgeNote", "", 548, 548, 1030, 18, Mint);
-            gearRepeat = BuildRepeatToggle(page, "GearRepeat", 345, 594, out repeatLabel);
-            forgeBack = ButtonAt(page, "ForgeBack", "장터로", 881, 594, 264, CloseSmithy);
+            forgeBack = ButtonAt(page, "ForgeBack", "장터로", 548, 594, 264, CloseSmithy);
             BuildCork();
             BuildPromotion();
         }
@@ -72,10 +71,6 @@ namespace AfterRiver.Presentation
         private void RefreshGear()
         {
             bool shop = step == Step.Market;
-            gearRepeat.gameObject.SetActive(state.gearLevels[4] > 0);
-            forgeBack.transform.parent.GetComponent<RectTransform>().anchoredPosition =
-                At(state.gearLevels[4] > 0 ? 881 : 548, 594);
-            RefreshRepeatChoice();
             forgeTitle.text = shop ? "삼도천 대장간" : "차사의 장비";
             forgeCash.text = "보유 명전   " + state.wallet + "닢";
             forgeBack.text = shop ? "장터로" : "강가로";
@@ -133,13 +128,16 @@ namespace AfterRiver.Presentation
             inputFrame = Time.frameCount;
         }
 
-        private Toggle BuildRepeatToggle(Transform parent, string id, float x, float y, out Text caption)
+        private Toggle BuildRepeatToggle(Transform parent, string id, float x, float y, out Text caption, bool compact = false)
         {
-            var row = Box(parent, id, x, y, 600, 44, Pref.highContrast ? Color.black : new Color32(14, 42, 54, 255));
+            float width = compact ? 182 : 600;
+            float height = compact ? 38 : 44;
+            var row = Box(parent, id, x, y, width, height, Pref.highContrast ? Color.black : new Color32(14, 42, 54, 255));
             row.raycastTarget = true;
-            var square = Frame(row.transform, "CheckBox", 26, 22, 26, 26);
+            var square = Frame(row.transform, "CheckBox", compact ? 19 : 26, height / 2, 26, 26);
             var check = Label(square.transform, "Tick", "V", 13, 13, 24, 18, Mint, 24);
-            caption = Label(row.transform, id + "Label", "", 319, 22, 538, 17, paper);
+            caption = Label(row.transform, id + "Label", "", compact ? 107 : 319, height / 2,
+                compact ? 138 : 538, compact ? 16 : 17, paper, height);
             caption.alignment = TextAnchor.MiddleLeft;
             var toggle = row.gameObject.AddComponent<Toggle>();
             toggle.targetGraphic = row;
@@ -152,17 +150,31 @@ namespace AfterRiver.Presentation
 
         private void RefreshRepeatChoice()
         {
-            gearRepeat.SetIsOnWithoutNotify(state.repeatBottleChoice);
+            bool visible = !preview && state.gearLevels[4] > 0;
+            riverRepeat.gameObject.SetActive(visible);
+            banner.anchoredPosition = At(visible ? 610 : 640, 557);
+            banner.sizeDelta = new Vector2(visible ? 913 : 973, 38);
+            riverRepeat.SetIsOnWithoutNotify(state.repeatBottleChoice);
             bottleRepeat.SetIsOnWithoutNotify(state.repeatBottleChoice);
-            repeatLabel.text = $"마개 선택 반복   ·   {BottleAction}   /   해제하면 매번 묻습니다";
+            repeatLabel.text = state.repeatBottleChoice && !state.IsChoosing ? BottleAction + " 반복" : "마개 선택 반복";
         }
 
         private void SetRepeatChoice(bool repeat)
         {
-            if (!smithy.activeSelf && !corkPanel.activeSelf) return;
+            if (preview || closing || state.gearLevels[4] == 0 || (step != Step.Ready && step != Step.Bottle))
+            {
+                RefreshRepeatChoice();
+                return;
+            }
             var next = state.Copy();
             next.repeatBottleChoice = repeat;
-            if (SaveProgress(next)) Play(seal, .13f);
+            if (SaveProgress(next))
+            {
+                Play(seal, .13f);
+                if (step == Step.Ready)
+                    guide.text = !repeat ? "인양할 때마다 마개를 열지 묻습니다." :
+                        state.lastBottleOpen ? "자동으로 마개를 엽니다. 실패 확률은 25%입니다." : "마개를 열지 않고 그대로 인계합니다.";
+            }
             RefreshRepeatChoice();
         }
 
@@ -185,7 +197,7 @@ namespace AfterRiver.Presentation
             ButtonAt(page, "OpenBottle", "마개 열기", 467, 407, 250, () => ChooseBottle(true)).color = Gold;
             ButtonAt(page, "SaveBottle", "저장 후 타이틀", 741, 407, 250, Exit);
             bottleRepeat = BuildRepeatToggle(page, "BottleRepeat", 467, 465, out var caption);
-            caption.text = "이번 선택을 다음부터 반복   ·   장비에서 해제할 수 있습니다";
+            caption.text = "이번 선택 반복   ·   강가 오른쪽에서 해제";
             Label(page, "FixedRoll", "다시 접속해도 이 병의 영혼과 추첨 결과는 유지됩니다.", 467, 515, 865, 16, quiet);
         }
 

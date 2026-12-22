@@ -34,13 +34,13 @@ namespace AfterRiver.Saves
         public bool HasBackup => File.Exists(backup);
         public bool HasPending => File.Exists(temp);
         public bool IsFuture { get; private set; }
-        public string LastSave => Current.sequence == 0 ? "저장 기록 없음" : SavedAt(Current);
+        public string LastSave { get; private set; } = "저장 기록 없음";
         public string LoadIssue { get; private set; }
         private bool damaged, legacyPractice;
 
         public static string SavedAt(PlayerProfile profile)
         {
-            var saved = DateTime.Parse(profile.savedUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+            var saved = DateTime.ParseExact(profile.savedUtc, "O", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
             return saved.ToLocalTime().ToString("yyyy.MM.dd  HH:mm:ss", CultureInfo.InvariantCulture);
         }
 
@@ -210,7 +210,7 @@ namespace AfterRiver.Saves
                     if (kept != null && !File.Exists(temp)) File.Move(kept, temp);
                     return false;
                 }
-                Current = next;
+                SetCurrent(next);
                 lastContent = content;
                 IsReadOnly = damaged = legacyPractice = false;
                 Error = LoadIssue = null;

@@ -48,7 +48,7 @@ namespace AfterRiver.Tests
             string third = Path.Combine(folder, "Slot3", "slot.json");
             yield return Click("Storage");
             yield return Capture("EmptySlots");
-            yield return CheckSlotFocus("Manage1");
+            Check(GameObject.Find("Manage1") == null, "No management button");
             Check(GameObject.Find("Record3") != null && !File.Exists(path), "Empty slots are virtual");
             yield return Click("Back");
             yield return StartRecord(true);
@@ -73,7 +73,6 @@ namespace AfterRiver.Tests
             yield return Click("Storage");
             yield return Capture("FilledSlots");
             yield return CheckSlotFocus("Load1");
-            yield return CheckSlotFocus("Manage2");
             yield return CheckSlotFocus("Delete3");
             yield return Capture("CompactDelete");
             yield return Click("Delete2");
@@ -130,8 +129,10 @@ namespace AfterRiver.Tests
                 Check(Selection == "Back", "Records opened");
                 yield return CheckSlotFocus("Load1");
                 yield return Capture("CompactLoad");
-                yield return CheckSlotFocus("Manage2");
-                yield return Capture("CompactManage");
+                Check(GameObject.Find("Manage2") == null, "Only load and delete");
+                yield return Click("Record2");
+                Check(GameObject.Find("ExportSave") != null, "File actions from the record");
+                yield return Click("Back");
                 yield return CheckSlotFocus("Delete3");
                 yield return Press(UnityEngine.InputSystem.Key.Escape);
                 Check(Selection == "Storage", "Back to storage");
@@ -193,7 +194,7 @@ namespace AfterRiver.Tests
 
             yield return Click("Storage");
             yield return Capture(stage + "List");
-            yield return Click("Manage1");
+            yield return Click("Record1");
             yield return Capture(stage);
             if (stage == "weekSaveLegacy" || stage == "weekSaveFuture")
             {

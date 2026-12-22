@@ -20,6 +20,25 @@ namespace AfterRiver.Tests
         }
 
         [Test]
+        public void OpeningBoardIncludesEverySpiritSpeakingToday()
+        {
+            var data = JsonUtility.FromJson<FerryTable>(Resources.Load<TextAsset>("FirstShift/Ferry").text);
+            for (int day = 1; day <= 7; day++)
+            {
+                for (int seed = 1; seed <= 100; seed++)
+                {
+                    var board = rules.StartDay(seed, day);
+                    for (int id = 0; id < data.spirits.Length; id++)
+                    {
+                        int firstDay = data.spirits[id].firstDay;
+                        if (firstDay < day) continue;
+                        Assert.AreEqual(firstDay == day, System.Array.IndexOf(board.souls, id) >= 0);
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void FirstHaulRequiresFourInOrderAndSuccessfulWrite()
         {
             var directory = Path.Combine(Application.temporaryCachePath, System.Guid.NewGuid().ToString("N"));

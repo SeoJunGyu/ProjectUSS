@@ -13,7 +13,7 @@ namespace AfterRiver.Presentation
         DisplayTab, AudioTab, InputTab, Contrast, Transitions, RightClick, Numbers, EnterKey,
         ColorPicker, Standard, Protan, Deutan, Tritan, ReplayTutorial,
         ExportSave, ImportSave, OpenTransfer, RestoreBackup, RestoreTemp, ReloadSave, KeepMain, PreviousFile, NextFile,
-        Load1, Load2, Load3, Manage1, Manage2, Manage3, Delete1, Delete2, Delete3
+        Load1, Load2, Load3, Details1, Details2, Details3, Delete1, Delete2, Delete3
     }
 
     public sealed class TitleButton : Button, ICancelHandler, IPointerMoveHandler
@@ -49,6 +49,24 @@ namespace AfterRiver.Presentation
             button.SetLabel(message);
             button.gameObject.SetActive(false);
             return button;
+        }
+
+        internal void BindRecord(TitleAction details, Image band)
+        {
+            action = details;
+            targetGraphic = band;
+            transition = Transition.None;
+            // 기록 자체에 포커스를 표시하고 불러오기와 삭제는 별도로 선택한다.
+            var mark = new GameObject("RecordFocus", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            mark.transform.SetParent(transform, false);
+            mark.raycastTarget = false;
+            mark.color = new Color32(251, 202, 125, 255);
+            mark.rectTransform.anchorMin = new Vector2(0, 0);
+            mark.rectTransform.anchorMax = new Vector2(0, 1);
+            mark.rectTransform.offsetMin = new Vector2(0, 4);
+            mark.rectTransform.offsetMax = new Vector2(4, -4);
+            highlight = mark.gameObject;
+            highlight.SetActive(false);
         }
 
         public void SetLabel(string message)
@@ -151,6 +169,7 @@ namespace AfterRiver.Presentation
             }
 
             highlight.SetActive(selected);
+            if (label == null) return;
             label.color = selected ? new Color32(34, 22, 36, 255) : new Color32(246, 239, 215, 255);
         }
     }

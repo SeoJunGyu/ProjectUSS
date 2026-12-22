@@ -81,6 +81,9 @@ namespace AfterRiver.Presentation
                 guide.text = $"이번 병 0닢   ·   이전 품삯 {state.earnings}닢 유지";
                 return;
             }
+            count.text = $"기본 {result.principal}닢 + 수당 {result.allowance}닢   ·   인계 {result.collected}명";
+            string tip = result.lit != 0 ? "빛난 물품을 눌러 발동 조건 확인" : "물품 보너스 없음";
+            guide.text = $"{tip}   ·   남은 인양 {state.Remaining}회   ·   드래그로 다음 인양";
             if (skip) return;
             rewardTime = 0;
             reward.gameObject.SetActive(true);
@@ -98,7 +101,7 @@ namespace AfterRiver.Presentation
         {
             if (!reward.gameObject.activeSelf) return;
             rewardTime += delta;
-            float life = crossedGoal ? 2.1f : 1.12f;
+            float life = crossedGoal ? 2.55f : 1.70f;
             if (rewardTime >= life)
             {
                 HideReceipt();

@@ -28,6 +28,7 @@ namespace AfterRiver.Presentation
             dim = Box(transform, "Dusk", 640, 312, 1280, 450, new Color32(1, 6, 18, 170))
                 .gameObject.AddComponent<CanvasGroup>();
             dim.alpha = 0;
+            dim.gameObject.SetActive(false);
             refillSound = Resources.Load<AudioClip>("FirstShift/RiverRise");
             gearSound = Resources.Load<AudioClip>("FirstShift/Call0");
             for (int i = 0; i < 3; i++) echoesSound[i] = Resources.Load<AudioClip>("FirstShift/Call" + (i + 1));
@@ -73,6 +74,8 @@ namespace AfterRiver.Presentation
             if (result.Escaped) Play(escapeWind, .66f);
             if (!Motion)
             {
+                // 움직임을 줄여도 연쇄별 인원과 발동 물품은 순서대로 읽을 수 있게 한다.
+                arrivalTime += result.chains * .68;
                 if (result.initial > 0) Play(gather, .4f);
                 return;
             }
@@ -85,6 +88,7 @@ namespace AfterRiver.Presentation
                 if (rules.WaveSize(activeWave) > 0) ends[activeWave] += RiseTime;
             }
             arrivalTime = ends[result.chains];
+            dim.gameObject.SetActive(true);
             BeginWave(0);
         }
 
@@ -110,7 +114,12 @@ namespace AfterRiver.Presentation
                 SetSoulLabel(id, false);
             }
             if (wave == 0) return;
-            Play(echoesSound[wave - 1], .56f);
+            AnnounceChain(wave);
+        }
+
+        private void AnnounceChain(int wave)
+        {
+            Play(echoesSound[wave - 1], .48f);
             summary.Clear();
             for (int i = 0; i < charms.Length; i++)
             {
@@ -121,7 +130,7 @@ namespace AfterRiver.Presentation
                 if (summary.Length > 0) summary.Append("  +  ");
                 summary.Append(data.charms[charms[i] - 1].name);
             }
-            waveTitle.text = $"{wave}연쇄    ◆    주변 넋 +{kept}명";
+            waveTitle.text = $"{wave}연쇄    ◆    주변 넋 +{rules.WaveSize(wave)}명";
             guide.text = summary.ToString();
         }
 
@@ -227,7 +236,13 @@ namespace AfterRiver.Presentation
 
         private void AnimateSuction(double elapsed)
         {
-            if (!Motion) return;
+            if (!Motion)
+            {
+                while (activeWave < result.chains && elapsed >= .36 + activeWave * .68)
+                    AnnounceChain(++activeWave);
+                if (elapsed >= arrivalTime) waveTitle.text = "";
+                return;
+            }
             while (activeWave < result.chains && elapsed >= ends[activeWave])
             {
                 FillVacancies(1);
@@ -308,7 +323,10 @@ namespace AfterRiver.Presentation
         private void StopSuction()
         {
             ResetWave();
+            moving = 0;
             dim.alpha = 0;
+            dim.gameObject.SetActive(false);
+            foreach (var wisp in wisps) wisp.enabled = false;
             foreach (var trace in traces) trace.enabled = false;
         }
     }

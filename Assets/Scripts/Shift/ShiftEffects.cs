@@ -16,7 +16,8 @@ namespace AfterRiver.Presentation
         private int slotIndex, displayedPercent;
         private double started, finish;
         private bool stamped;
-        private static readonly double[] intervals = { .14, .12, .10, .09, .08, .08 };
+        // 끝 음도 앞 음과 구별되도록 최소 0.12초를 남긴다.
+        private static readonly double[] intervals = { .19, .17, .15, .14, .13, .12 };
         private readonly StringBuilder summary = new StringBuilder(90);
 
         private AudioSource Channel(AudioSource source)
@@ -37,7 +38,7 @@ namespace AfterRiver.Presentation
             {
                 voices[i] = Channel(source);
                 voices[i].clip = Resources.Load<AudioClip>("FirstShift/String" + i);
-                voices[i].volume = .36f;
+                voices[i].volume = .34f - .016f * i;
                 if (i < 4) drops[i] = Resources.Load<AudioClip>("FirstShift/Drop" + i);
             }
         }
@@ -99,14 +100,13 @@ namespace AfterRiver.Presentation
                     knots[i].enabled = !Motion;
                     continue;
                 }
-                if (noteIndex == 0) summary.Append("품삯  ");
-                else summary.Append("  ");
-                summary.Append(c.name).Append('+').Append(c.percent).Append('%');
+                // 겹치는 긴 물품명 대신 총 배율을 남기고 개별 조건은 장착 칸에서 다시 확인한다.
                 if (!voices[noteIndex].mute) voices[noteIndex].PlayScheduled(started + cursor);
                 cursor += intervals[noteIndex];
                 noteIndex++;
             }
 
+            if (noteIndex > 0) summary.Append("물품 ").Append(noteIndex).Append("개 발동   ·   품삯 +").Append(result.percent).Append('%');
             if (result.chains > 0) summary.Append("   ").Append(result.chains).Append("연쇄 +").Append(result.collected - result.initial).Append("명");
             else if (noteIndex == 0) summary.Append("기본 인계");
             if (result.collected == 0)
@@ -118,7 +118,7 @@ namespace AfterRiver.Presentation
                 mouth.anchoredPosition = At(640, 320);
                 return;
             }
-            finish = cursor + (noteIndex == 0 ? .12 : .22);
+            finish = cursor + (noteIndex == 0 ? .28 : .40);
             lastResult = summary.Append("    ·    ").Append(result.Pay).Append("닢 인계").ToString();
             vessel.SetActive(true);
             mouth.anchoredPosition = At(640, 320);
@@ -182,17 +182,8 @@ namespace AfterRiver.Presentation
 
         private void FinishPayment(bool skipEffect)
         {
-            StopSuction();
             if (skipEffect) StopSound();
-            foreach (var echo in echoes) echo.enabled = false;
-            stamp.enabled = false;
-            subtotal.transform.localScale = Vector3.one;
-            vessel.transform.localScale = Vector3.one;
-            foreach (var item in charmImages)
-            {
-                item.rectTransform.anchoredPosition = At(62, 26);
-                item.transform.localScale = Vector3.one;
-            }
+            ResetPaymentVisuals();
             // 직전 인양 결과는 영수증과 마지막 할당 달성 판정에 필요하다.
             ReturnToBoard();
             if (closing) return;
@@ -204,10 +195,27 @@ namespace AfterRiver.Presentation
             IssueReceipt(skipEffect);
         }
 
+        private void ResetPaymentVisuals()
+        {
+            StopSuction();
+            foreach (var echo in echoes) echo.enabled = false;
+            stamp.enabled = false;
+            subtotal.transform.localScale = Vector3.one;
+            vessel.transform.localScale = Vector3.one;
+            foreach (var item in charmImages)
+            {
+                item.rectTransform.anchoredPosition = At(62, 26);
+                item.transform.localScale = Vector3.one;
+            }
+        }
+
         private void OnDisable()
         {
             if (rules != null) rules.Committed -= ShowPayment;
-            if (effects != null) StopSound();
+            if (effects == null) return;
+            StopSound();
+            if (step == Step.Paying) ResetPaymentVisuals();
+            HideReceipt();
         }
 
         private void OnDestroy()

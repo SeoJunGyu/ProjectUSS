@@ -68,7 +68,11 @@ namespace AfterRiver.Presentation
             service = save;
             returnToTitle = onReturn;
             hideTitle = hideMenu;
-            if (atlas == null) BuildView();
+            if (atlas == null)
+            {
+                for (int i = 0; i < soulPrices.Length; i++) soulPrices[i] = data.spirits[i].@base.ToString();
+                BuildView();
+            }
             HideReceipt();
             state = rules.RestoreBoard(save.Current.shifts[0]);
             day = state.day;
@@ -98,11 +102,11 @@ namespace AfterRiver.Presentation
             rules.Clear();
             ShowBoard();
             PrepareStory();
-            if (state.briefingPending) PrepareDailyStory();
+            if (state.briefingPending || NeedsDailyStory) PrepareDailyStory();
             UpdateCrossing(0);
         }
 
-        private void Begin()
+        private void Begin(bool skip = false)
         {
             if (step != Step.Order || Time.frameCount == inputFrame) return;
             if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame) Play(seal, .25f);
@@ -110,9 +114,20 @@ namespace AfterRiver.Presentation
             var next = state.Copy();
             if (isDailyStory) next.dailyStoryRead = true;
             else if (isMerchant) next.merchantPending = false;
-            else next.orderPending = false;
+            else
+            {
+                next.orderPending = false;
+                next.dailyStoryRead = skip;
+            }
             if (!SaveProgress(next)) return;
-            if (!isDailyStory && !isMerchant) harbor.PlayScore(HarborOpening.Score.River);
+            if (hasOrder)
+            {
+                // 명령을 먼저 저장해, 사연 도중 나가도 강림의 명령을 다시 듣지 않는다.
+                hasOrder = false;
+                harbor.PlayScore(HarborOpening.Score.River);
+                if (NeedsDailyStory) PrepareDailyStory();
+                if (isDailyStory) return;
+            }
             step = Step.Landing;
             skipStory.SetActive(false);
             timer = 0;
@@ -124,6 +139,8 @@ namespace AfterRiver.Presentation
         {
             if (step != Step.Bottle && step != Step.Ready && step != Step.Order && step != Step.Paused && step != Step.Report && step != Step.Market) return;
             writing.Stop();
+            // 화면이 어두워질 때부터 강가의 곡을 줄인다. 중간에 같은 곡을 요청해도 재시작하지 않는다.
+            harbor.PlayScore(HarborOpening.Score.Harbor);
             step = Step.Returning;
             layer.interactable = false;
             timer = 0;
@@ -131,6 +148,20 @@ namespace AfterRiver.Presentation
         }
 
         private void Update()
+        {
+#if UNITY_EDITOR || DEBUG || UNITY_INCLUDE_INSTRUMENTATION
+            if (timing != null)
+            {
+                timing.Begin();
+                TickShift();
+                timing.End();
+                return;
+            }
+#endif
+            TickShift();
+        }
+
+        private void TickShift()
         {
             var keys = Keyboard.current;
             var mouse = Mouse.current;
@@ -276,6 +307,8 @@ namespace AfterRiver.Presentation
             {
                 int index = HaulRules.Near(point.x, point.y);
                 if (IsFirstHaul && index != 0) index = -1;
+                // 놓은 자리에 새로 나타난 넋이 결과 안내를 바로 가리지 않게 한다.
+                if (hover < 0 && reward.gameObject.activeSelf && mouse.delta.ReadValue() == Vector2.zero) index = -1;
                 if (index != hover)
                 {
                     if (hover >= 0)
@@ -459,6 +492,8 @@ namespace AfterRiver.Presentation
             ShowBoard();
         }
 
+        private readonly string[] soulPrices = new string[12];
+
         private void SetSoul(int i, int id)
         {
             face[i].uvRect = Cell(id, 0);
@@ -470,13 +505,14 @@ namespace AfterRiver.Presentation
             shine[i].color = tint;
             ring[i].enabled = false;
             ring[i].color = Gold;
-            amounts[i].text = data.spirits[id].@base.ToString();
+            amounts[i].text = soulPrices[id];
             amounts[i].color = id >= 9 ? Gold : paper;
         }
 
         private void ShowBoard()
         {
             rules.Prepare(state);
+            RefreshRepeatChoice();
             reportButton.gameObject.SetActive(!preview);
             bool guided = IsFirstHaul;
             firstFocus.gameObject.SetActive(guided);
@@ -554,9 +590,14 @@ namespace AfterRiver.Presentation
                 lastResult.Length > 0 ? lastResult : IsFirstHaul ? FirstHint : $"영혼 위를 드래그하세요.  한 번에 {rules.Limit}명까지 담습니다.";
         }
 
+        private int waterFrame = -1;
         private void AnimateWater()
         {
             if (!Motion) return;
+            // 픽셀 움직임은 24장으로 제한하고 입력 판정은 매 프레임 유지한다.
+            int frame = (int)(Time.unscaledTimeAsDouble * 24);
+            if (waterFrame == frame) return;
+            waterFrame = frame;
             for (int i = 0; i < waves.Length; i++)
             {
                 float phase = Mathf.Repeat(Time.unscaledTime * .42f + i * .37f, 1);

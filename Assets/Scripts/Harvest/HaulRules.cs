@@ -153,7 +153,21 @@ namespace AfterRiver.Harvest
             state.runId = state.randomState;
             for (int i = 0; i < state.souls.Length; i++)
                 state.souls[i] = day == 1 && i < lesson.Length ? lesson[i] : Draw(state);
+            EnsureNewSpirits(state);
             return state;
+        }
+
+        private void EnsureNewSpirits(ShiftProgress state)
+        {
+            // 첫 배치에서 빠진 신입 넋만 보충한다. 추가 추첨 없이 이후 인양 난수 순서를 유지한다.
+            int slot = state.souls.Length - 1;
+            for (int id = 0; id < data.spirits.Length; id++)
+            {
+                if (data.spirits[id].firstDay != state.day || Array.IndexOf(state.souls, id) >= 0) continue;
+                while (slot >= 0 && data.spirits[state.souls[slot]].firstDay == state.day) slot--;
+                if (slot < 0) return;
+                state.souls[slot--] = id;
+            }
         }
 
         // 비교 전용 판은 이후 날짜의 영혼과 물품까지 미리 본다.

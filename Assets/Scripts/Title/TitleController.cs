@@ -243,7 +243,7 @@ namespace AfterRiver.Presentation
                     TitleAction.Continue => save.Current.HasShift && save.Current.shifts[0].report == ReportStage.Settled ?
                         "정산을 마쳤습니다. 납부 내역과 남은 명전을 확인합니다." : "마지막으로 저장한 지점부터 이어갑니다.",
                     TitleAction.Settings => "화면과 소리, 인양 조작을 설정하세요.",
-                    TitleAction.Storage => "출근 기록을 불러오거나 관리하고 삭제할 수 있습니다.",
+                    TitleAction.Storage => "출근 기록을 불러오거나 삭제할 수 있습니다.",
                     TitleAction.Quit => "나루터를 떠나 게임을 종료합니다.",
                     _ => "진행 중인 근무가 없습니다."
                 };

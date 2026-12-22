@@ -138,7 +138,8 @@ namespace AfterRiver.Tests
 
         private IEnumerator Watchdog()
         {
-            yield return new WaitForSecondsRealtime(110);
+            bool profiling = System.Array.Exists(System.Environment.GetCommandLineArgs(), x => x.StartsWith("weekPerf"));
+            yield return new WaitForSecondsRealtime(profiling ? 210 : 110);
             Debug.LogError("[Title] Timed out");
             Application.Quit(3);
         }

@@ -25,7 +25,7 @@ namespace AfterRiver.Tests
 
         private IEnumerator SkipDailyTales()
         {
-            Check(GameObject.Find("Order") != null && Read("Speaker").EndsWith("의 사연"), "Morning tale");
+            Check(GameObject.Find("Order") != null && Read("Chapter").Contains("나루에 든 넋"), "Morning tale");
             yield return Click("SkipStory");
             yield return new WaitForSecondsRealtime(1.08f);
             Check(GameObject.Find("DayBriefing") != null, "Daily briefing after tale");
@@ -198,11 +198,53 @@ namespace AfterRiver.Tests
                 " pay=" + after.earnings + " souls=" + after.delivered);
         }
 
+        private IEnumerator CheckFirstTales()
+        {
+            foreach (string name in new[] { "달토끼", "갓선비" })
+            {
+                Check(Read("Speaker") == name && Read("Chapter").StartsWith("1일차"), "First appearance " + name);
+                yield return Click("DialoguePanel");
+                Check(Read("Dialogue").Split('\n').Length == 3, "Reveal first tale");
+                yield return new WaitForSecondsRealtime(.6f);
+                yield return Capture(name == "달토끼" ? "MoonRabbit" : "Scholar");
+                yield return Click("BeginShift");
+            }
+            yield return new WaitForSecondsRealtime(1.15f);
+            var run = ReadShift();
+            Check(!run.orderPending && run.dailyStoryRead && run.actionId == 0, "Stories saved without hauling");
+            Check(GameObject.Find("Order") == null && GameObject.Find("DayBriefing") == null &&
+                GameObject.Find("RiverRepeat") == null, "First board without cork");
+        }
+
         private IEnumerator CheckWeek(string stage)
         {
+            if (stage.StartsWith("weekView"))
+            {
+                yield return CheckPresentation(stage.Substring(8));
+                yield break;
+            }
+            if (stage.StartsWith("weekPerf"))
+            {
+                yield return CheckPerformance(stage);
+                yield break;
+            }
             if (stage.StartsWith("weekSave"))
             {
                 yield return CheckStorage(stage);
+                yield break;
+            }
+            if (stage == "weekFirstSouls")
+            {
+                yield return Click("Depart");
+                yield return new WaitForSecondsRealtime(3.3f);
+                for (int i = 0; i < 12 && Read("Speaker") == "강림차사"; i++)
+                    yield return Click("BeginShift");
+                Check(!ReadShift().orderPending && !ReadShift().dailyStoryRead, "Order saved before first tale");
+                yield return Press(Key.Escape);
+                yield return new WaitForSecondsRealtime(.95f);
+                yield return Click("Continue");
+                yield return new WaitForSecondsRealtime(1.65f);
+                yield return CheckFirstTales();
                 yield break;
             }
             if (stage == "weekRetry")
@@ -267,10 +309,10 @@ namespace AfterRiver.Tests
                 Check(ReadShift().wallet == 30 && ReadShift().equipped[1] == 2, "One exchange");
                 yield return Click("Tomorrow");
                 yield return new WaitForSecondsRealtime(1.95f);
-                string[] names = { "달토끼", "갓선비", "꽃각시", "연화령" };
+                string[] names = { "꽃각시", "연화령" };
                 foreach (string soul in names)
                 {
-                    Check(Read("Speaker") == soul + "의 사연", "Tale " + soul);
+                    Check(Read("Speaker") == soul, "Tale " + soul);
                     yield return Click("BeginShift");
                     Check(Read("Dialogue").Split('\n').Length == 3, "Reveal whole tale");
                     if (soul == "꽃각시")
@@ -318,10 +360,16 @@ namespace AfterRiver.Tests
                 var paid = ReadShift();
                 Check(paid.actionId == before.actionId + 2 && paid.lastBottleOpen == open &&
                     !paid.IsChoosing && GameObject.Find("CorkChoice") == null, "No repeat prompt");
+                Check(Read("RiverRepeatLabel") == (open ? "마개 열기 반복" : "그대로 인계 반복"), "Last choice on river");
+                yield return Capture(open ? "RiverOpen" : "RiverKeep");
                 yield return Click("GearInfo");
-                yield return Capture(open ? "GearRepeatOn" : "GearKeep");
-                yield return Click("GearRepeat");
+                Check(GameObject.Find("GearRepeat") == null, "No checkbox in smithy");
                 yield return Click("ForgeBack");
+                yield return Click("RiverRepeat");
+                Check(!ReadShift().repeatBottleChoice && Read("RiverRepeatLabel") == "마개 선택 반복", "Disable on river");
+                yield return Click("RiverRepeat");
+                Check(ReadShift().repeatBottleChoice && ReadShift().lastBottleOpen == open, "Repeat last decision");
+                yield return Click("RiverRepeat");
                 yield return MoveBottle(164, true);
                 yield return MoveBottle(572, false);
                 Check(ReadShift().IsChoosing && !ReadShift().repeatBottleChoice, "Ask again");
@@ -331,7 +379,7 @@ namespace AfterRiver.Tests
             {
                 yield return MoveBottle(164, true);
                 yield return MoveBottle(572, false);
-                yield return new WaitForSecondsRealtime(1.13f);
+                yield return new WaitForSecondsRealtime(3.35f);
                 var paid = ReadShift();
                 Check(paid.delivered == 20 && paid.earnings == 57 && paid.actionId == 1, "Reduced motion payout");
                 Check(Read("ChainTitle") == "", "No ongoing wave");

@@ -32,6 +32,21 @@ namespace AfterRiver.Tests
         }
 
         [Test]
+        public void KeepTimestampThroughFailureAndReplaceOnRestore()
+        {
+            Assert.AreEqual(SaveService.SavedAt(saves.Current), saves.LastSave);
+            string before = saves.LastSave;
+            File.WriteAllText(temp, "busy");
+            Assert.IsFalse(saves.SaveNow(saves.Current.sequence));
+            Assert.AreEqual(before, saves.LastSave);
+            File.Delete(temp);
+            Assert.IsTrue(saves.Restore(saves.Preview(SaveSource.Backup)));
+            Assert.AreEqual(SaveService.SavedAt(saves.Current), saves.LastSave);
+            Assert.IsTrue(saves.LoadProfile());
+            Assert.AreEqual(SaveService.SavedAt(saves.Current), saves.LastSave);
+        }
+
+        [Test]
         public void KeepOtherSlotsAndReuseFirstGap()
         {
             var records = new SaveSlots(root);

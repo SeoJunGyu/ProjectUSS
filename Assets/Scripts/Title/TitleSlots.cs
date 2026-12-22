@@ -12,13 +12,12 @@ namespace AfterRiver.Presentation
         {
             public Image band;
             public Text number, summary, time;
-            public TitleButton load, manage, delete;
+            public TitleButton load, details, delete;
 
             public void Hide()
             {
                 band.gameObject.SetActive(false);
                 load.gameObject.SetActive(false);
-                manage.gameObject.SetActive(false);
                 delete.gameObject.SetActive(false);
             }
         }
@@ -57,7 +56,8 @@ namespace AfterRiver.Presentation
             {
                 var band = new GameObject("Record" + (i + 1), typeof(RectTransform), typeof(Image)).GetComponent<Image>();
                 band.transform.SetParent(body.transform.parent, false);
-                band.raycastTarget = false;
+                var details = band.gameObject.AddComponent<TitleButton>();
+                details.BindRecord(TitleAction.Details1 + i, band);
                 var rect = band.rectTransform;
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
                 rect.sizeDelta = new Vector2(740, 96);
@@ -69,7 +69,7 @@ namespace AfterRiver.Presentation
                     summary = RowText(rect, "Summary", 76, 15, 332, 20),
                     time = RowText(rect, "SavedAt", 76, 50, 336, 16),
                     load = RowButton(TitleAction.Load1, i, "불러오기", 114),
-                    manage = RowButton(TitleAction.Manage1, i, "관리", 82),
+                    details = details,
                     delete = RowButton(TitleAction.Delete1, i, "삭제", 82)
                 };
                 row.Hide();
@@ -99,7 +99,7 @@ namespace AfterRiver.Presentation
             body.rectTransform.anchoredPosition = new Vector2(30, -63);
             body.rectTransform.sizeDelta = new Vector2(740, 40);
             body.text = notice ?? (replacing ? "세 칸이 가득 찼습니다. 교체할 기록을 선택하세요." :
-                "새 출근은 위에서부터 빈칸에 저장됩니다. 파일 이동과 복원은 관리에서 선택하세요.");
+                "새 출근은 위쪽 빈칸부터 저장됩니다. 파일 이동과 복원은 기록의 왼쪽을 누르세요.");
             for (int i = 0; i < rows.Length; i++) ShowRow(i, replacing);
             accept.gameObject.SetActive(false);
             Place(back, 304, 464);
@@ -115,6 +115,8 @@ namespace AfterRiver.Presentation
             bool valid = occupied && !record.IsReadOnly;
             bool ended = valid && record.Current.shifts[0].IsExecuted;
             bool active = record == save && valid;
+            row.details.interactable = !replacing;
+            row.band.raycastTarget = !replacing;
             row.band.gameObject.SetActive(true);
             row.band.color = applied.highContrast ? Color.black : active ?
                 new Color32(35, 53, 76, 255) : new Color32(20, 32, 56, 255);
@@ -123,16 +125,15 @@ namespace AfterRiver.Presentation
             row.summary.text = RecordTitle(record);
             row.summary.color = valid || applied.highContrast ? Color.white : new Color32(183, 198, 213, 255);
             row.time.color = applied.highContrast ? Color.white : new Color32(170, 202, 209, 255);
-            row.time.text = record.IsReadOnly ? "관리에서 기록을 확인하세요." : occupied ?
+            row.time.text = record.IsReadOnly ? "기록을 눌러 복구 방법을 확인하세요." : occupied ?
                 record.LastSave + (active ? "    ·    현재 기록" : "") :
                 record.Current.HasVoyage ? "이전 연습 기록 보존" : "";
             row.summary.rectTransform.anchoredPosition = new Vector2(76, row.time.text.Length == 0 ? -32 : -15);
             int y = 136 + index * 110;
             row.load.SetLabel(replacing ? "교체" : ended ? "근무 종료" :
                 valid && record.Current.shifts[0].IsCleared ? "엔딩 보기" : "불러오기");
-            Place(row.load, replacing ? 638 : 454, y, valid && (replacing || !ended));
+            Place(row.load, replacing ? 638 : 538, y, valid && (replacing || !ended));
             if (replacing) return;
-            Place(row.manage, 578, y);
             Place(row.delete, 670, y, valid);
         }
 
@@ -199,7 +200,7 @@ namespace AfterRiver.Presentation
             HideRows();
             if (replacement.HasValue) ConfirmSlot(false);
             else if (action >= TitleAction.Delete1) ConfirmSlot(true);
-            else if (action >= TitleAction.Manage1)
+            else if (action >= TitleAction.Details1)
             {
                 page = RecordPage.Manage;
                 ShowStorage();

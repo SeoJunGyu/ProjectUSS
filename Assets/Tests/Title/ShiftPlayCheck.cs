@@ -166,7 +166,7 @@ namespace AfterRiver.Tests
                 yield return Click("ReportTitle");
                 yield return new WaitForSecondsRealtime(.75f);
                 yield return Click("Storage");
-                yield return Click("Manage1");
+                yield return Click("Record1");
                 Check(Read("Message").Contains("보유 24닢"), "Settlement in save details");
                 yield return Capture("StorageAfter");
                 yield break;
@@ -372,7 +372,7 @@ namespace AfterRiver.Tests
                     yield return Click("DialoguePanel");
                     Check(Read("BeginShiftText") == "다음" && Read("Dialogue").Contains("갓선비"), "Last instruction");
                     yield return Click("BeginShift");
-                    yield return new WaitForSecondsRealtime(1.08f);
+                    yield return CheckFirstTales();
                 }
                 Check(GameObject.Find("Order") == null, "Reached river");
                 Check(Read("ShiftPay").Contains(" 0 / 36"), "Dialogue does not spend a turn");

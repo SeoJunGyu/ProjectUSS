@@ -36,7 +36,8 @@ namespace AfterRiver.Presentation
 
         private string[] dialogue;
         private bool isMerchant, isDailyStory;
-        private bool NeedsDailyStory => state.briefingPending && !state.dailyStoryRead;
+        private bool NeedsDailyStory => !state.dailyStoryRead && !state.orderPending &&
+            (state.briefingPending || day == 1 && state.CanHaul && state.actionId == 0 && !state.IsChoosing);
         private RawImage memory, memoryLight;
         private int[] storySouls;
         private string[] tales;
@@ -160,13 +161,10 @@ namespace AfterRiver.Presentation
                 return;
             }
 
-            // 첫 출근은 명령과 조작에 집중하고 이튿날 배에서 첫날의 두 넋도 돌아본다.
-            taleCount = 0;
-            if (day == 2) AddTales(1);
-            AddTales(day);
+            CollectTodaysTales();
             if (taleCount == 0)
             {
-                ShowBriefing();
+                if (state.briefingPending) ShowBriefing();
                 return;
             }
             isMerchant = false;
@@ -181,12 +179,13 @@ namespace AfterRiver.Presentation
             ShowLine(0);
         }
 
-        private void AddTales(int firstDay)
+        private void CollectTodaysTales()
         {
+            taleCount = 0;
             for (int i = 0; i < data.spirits.Length; i++)
             {
                 var soul = data.spirits[i];
-                if (soul.firstDay != firstDay || string.IsNullOrEmpty(soul.tale)) continue;
+                if (soul.firstDay != day || string.IsNullOrEmpty(soul.tale)) continue;
                 storySouls[taleCount] = i;
                 tales[taleCount++] = soul.tale;
             }
@@ -196,8 +195,8 @@ namespace AfterRiver.Presentation
         {
             int id = storySouls[page];
             var soul = data.spirits[id];
-            chapter.text = soul.firstDay == day ? $"{day}일차    /    나루에 든 넋" : "첫날의 기억    /    강을 건넌 넋";
-            speaker.text = soul.name + "의 사연";
+            chapter.text = $"{day}일차    /    나루에 든 넋";
+            speaker.text = soul.name;
             memory.uvRect = Cell(soul.col, soul.row);
             memoryLight.color = MarkTint(id);
             if (page > 0) Play(drops[id % drops.Length], .18f);
@@ -205,6 +204,10 @@ namespace AfterRiver.Presentation
 
         private void CallMerchant()
         {
+            isDailyStory = false;
+            memory.enabled = memoryLight.enabled = false;
+            officer.enabled = true;
+            storyLine.fontSize = 26;
             isMerchant = true;
             dialogue = greeting;
             if (merchant == null) merchant = CreateMerchantAtlas();
@@ -221,7 +224,7 @@ namespace AfterRiver.Presentation
         private void UpdateCrossing(float delta)
         {
             timer += delta;
-            float duration = hasOrder ? SailingTime : .84f;
+            float duration = hasOrder ? SailingTime : .72f;
             float t = Fade ? Mathf.Clamp01(timer / duration) : 1;
             float fade = Mathf.Clamp01(t * (hasOrder ? 2.04f : 1));
             Shade(fade);
@@ -278,7 +281,7 @@ namespace AfterRiver.Presentation
             letters = 0;
             nextLetter = index == 0 && Fade ? .38f : .02f;
             storyLine.text = "";
-            skipStory.SetActive(isDailyStory || page + 1 < LineCount);
+            skipStory.SetActive(!isMerchant || page + 1 < LineCount);
             if (isDailyStory) ShowMemory();
             gift.enabled = giftLight.enabled = !isDailyStory && !isMerchant && (page == 2 || page == 3);
             if (!isDailyStory && !isMerchant && page == 2) Play(drops[2], .24f);
@@ -356,7 +359,7 @@ namespace AfterRiver.Presentation
         private void SkipStory()
         {
             if (step != Step.Order || inputFrame == Time.frameCount) return;
-            Begin();
+            Begin(true);
         }
 
         private void UpdateLanding(float dt)
@@ -375,7 +378,7 @@ namespace AfterRiver.Presentation
             if (t >= .5f && letter.gameObject.activeSelf)
             {
                 letter.gameObject.SetActive(false);
-                if (isDailyStory) ShowBriefing();
+                if (state.briefingPending) ShowBriefing();
             }
             if (t < 1) return;
             isDailyStory = false;

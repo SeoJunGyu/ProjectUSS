@@ -54,7 +54,7 @@ namespace AfterRiver.Presentation
         private void ShowStorage(string notice = null)
         {
             ResetStorage();
-            heading.text = $"{slotIndex + 1}번 기록 관리";
+            heading.text = $"{slotIndex + 1}번 출근 기록";
             body.supportRichText = false;
             body.fontSize = 19;
             body.rectTransform.anchoredPosition = new Vector2(30, -88);

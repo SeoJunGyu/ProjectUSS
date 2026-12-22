@@ -28,12 +28,19 @@ namespace AfterRiver.Saves
             backup = Path.Combine(directory, "slot.bak");
         }
 
+        // 일시정지를 열 때마다 로컬 시간대로 변환하지 않고 확정한 기록의 표시 시각을 보관한다.
+        private void SetCurrent(PlayerProfile profile)
+        {
+            Current = profile;
+            LastSave = profile.sequence == 0 ? "저장 기록 없음" : SavedAt(profile);
+        }
+
         public bool LoadProfile()
         {
             loaded = true;
             legacyPractice = damaged = IsFuture = IsReadOnly = false;
             Error = LoadIssue = lastContent = null;
-            Current = new PlayerProfile();
+            SetCurrent(new PlayerProfile());
             try
             {
                 if (!File.Exists(slot))
@@ -51,7 +58,7 @@ namespace AfterRiver.Saves
                         "본문이 손상되었습니다. 백업이나 이동 파일을 확인하세요.");
                 }
 
-                Current = profile;
+                SetCurrent(profile);
                 legacyPractice = profile.HasVoyage && !lastContent.Contains("\"shifts\"");
                 if (HasPending) return BlockWrite("중단된 저장이 있습니다. 중단 기록과 본문 중 하나를 선택하세요.");
                 return true;
@@ -138,7 +145,7 @@ namespace AfterRiver.Saves
                 return false;
             }
 
-            Current = next;
+            SetCurrent(next);
             lastContent = content;
             Error = null;
             return true;

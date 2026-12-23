@@ -20,6 +20,54 @@ namespace AfterRiver.Tests
             market = new MarketRules(data, rules);
         }
 
+        [Test]
+        public void BoardCentersAndInputBoundaryMatch()
+        {
+            var state = rules.StartDay(1);
+            Assert.AreEqual(40, state.souls.Length);
+            for (int i = 0; i < state.souls.Length; i++)
+                Assert.AreEqual(i, HaulRules.Near(HaulRules.X(i), HaulRules.Y(i)));
+
+            Assert.AreEqual(0, HaulRules.Near(130, 152));
+            Assert.AreEqual(-1, HaulRules.Near(129, 152));
+            Assert.IsFalse(rules.Sweep(129, 152, 129, 152));
+            Assert.IsTrue(rules.Sweep(130, 152, 130, 152));
+        }
+
+        [Test]
+        public void OfferingOnlyTaxesSurplusBeyondExemption()
+        {
+            var state = rules.StartDay(1, 4);
+            state.earnings = state.Quota + 100;
+            Assert.AreEqual(0, state.Offering);
+            state = rules.StartDay(1, 5);
+            state.earnings = state.Quota + 80;
+            Assert.AreEqual(0, state.Offering);
+            state.earnings += 9;
+            Assert.AreEqual(7, state.Offering);
+            Assert.AreEqual(82, state.NetIncome);
+        }
+
+        [Test]
+        public void CorkOddsMatchEveryStoredRoll()
+        {
+            var state = rules.StartDay(1, 5);
+            state.gearLevels[GearRules.CorkIndex] = 1;
+            rules.Sweep(164, 152, 572, 152);
+            var sealedBottle = rules.SealBottle(state);
+            int escapes = 0;
+            for (int roll = 1; roll <= GearRules.CorkOutcomes; roll++)
+            {
+                sealedBottle.uncorkRoll = roll;
+                Assert.IsTrue(sealedBottle.IsValid());
+                var haul = rules.Choose(sealedBottle, true);
+                Assert.AreEqual(roll == 4, haul.Escaped);
+                if (haul.Escaped) escapes++;
+            }
+            Assert.AreEqual(GearRules.FailurePercent, 100 * escapes / GearRules.CorkOutcomes);
+            Assert.AreEqual(75, GearRules.SuccessPercent);
+        }
+
         private Haul Select(ShiftProgress state, params int[] ids)
         {
             Array.Copy(ids, state.souls, ids.Length);

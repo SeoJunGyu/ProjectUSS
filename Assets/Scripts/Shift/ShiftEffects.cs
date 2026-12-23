@@ -3,6 +3,7 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 using AfterRiver.Harvest;
+using AfterRiver.Saves;
 
 namespace AfterRiver.Presentation
 {
@@ -10,9 +11,9 @@ namespace AfterRiver.Presentation
     {
         private AudioSource effects;
         private AudioClip arrival, seal, gather;
-        private readonly AudioSource[] voices = new AudioSource[6];
+        private readonly AudioSource[] voices = new AudioSource[ShiftProgress.MaxSlots];
         private readonly AudioClip[] drops = new AudioClip[4];
-        private readonly double[] beats = new double[6];
+        private readonly double[] beats = new double[ShiftProgress.MaxSlots];
         private int slotIndex, displayedPercent;
         private double started, finish;
         private bool stamped;
@@ -34,12 +35,12 @@ namespace AfterRiver.Presentation
             arrival = Resources.Load<AudioClip>("FirstShift/Arrive");
             seal = Resources.Load<AudioClip>("FirstShift/Seal");
             gather = Resources.Load<AudioClip>("FirstShift/Gather");
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < voices.Length; i++)
             {
                 voices[i] = Channel(source);
                 voices[i].clip = Resources.Load<AudioClip>("FirstShift/String" + i);
                 voices[i].volume = .34f - .016f * i;
-                if (i < 4) drops[i] = Resources.Load<AudioClip>("FirstShift/Drop" + i);
+                if (i < drops.Length) drops[i] = Resources.Load<AudioClip>("FirstShift/Drop" + i);
             }
         }
 

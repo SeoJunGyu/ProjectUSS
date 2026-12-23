@@ -34,7 +34,7 @@ namespace AfterRiver.Harvest
 
     public static class Trial
     {
-        public static int Loss(int day) => day < 5 ? 0 : day <= 7 ? 20 : day <= 11 ? 30 : 40;
+        public static int Loss(int day) => day < ShiftProgress.FirstTrialDay ? 0 : day <= 7 ? 20 : day <= 11 ? 30 : 40;
 
         public static string Name(int day) => day switch
         {

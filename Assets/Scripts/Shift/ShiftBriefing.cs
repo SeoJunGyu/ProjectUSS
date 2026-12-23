@@ -78,8 +78,8 @@ namespace AfterRiver.Presentation
             goalText.text = $"{state.Rank} 차사    /    오늘 할당 {state.Quota}닢    /    인양 {state.Remaining}회 남음";
             dayTip.text = day == 2 ? "무늬는 영혼을 나누는 표식입니다. 같은 무늬는 같은 색으로 빛납니다.\n다른 무늬끼리도 함께 담을 수 있습니다. 무늬와 순서에 따라 추가 품삯을 받습니다." :
                 day == 3 ? "초승달·마름모·별을 한 병에 담아 보세요. 삼색 댕기를 강화하면 주변 넋도 함께 옵니다.\n정식 차사로 승진해 다섯 번째 물품 칸이 열렸습니다." :
-                day == 5 ? "선임 차사로 승진해 여섯 번째 물품 칸이 열렸습니다.\n장군령은 현재 호리병의 한도까지 직접 담으면 2닢을 더 줍니다." :
-                day == 7 ? "마지막 근무입니다. 오늘 할당을 납부하면 수석 차사에 오릅니다.\n남은 명전은 오늘 할당에 쓸 수 없습니다." :
+                day == ShiftProgress.SecondPromotionDay ? "선임 차사로 승진해 여섯 번째 물품 칸이 열렸습니다.\n장군령은 현재 호리병의 한도까지 직접 담으면 2닢을 더 줍니다." :
+                day == state.LastDay ? "마지막 근무입니다. 오늘 할당을 납부하면 수석 차사에 오릅니다.\n남은 명전은 오늘 할당에 쓸 수 없습니다." :
                 "오늘부터 이 영혼도 강에 나타납니다. 다른 무늬와 섞어 담아도 됩니다.\n영혼 위에 마우스를 올려 수당 조건을 확인하세요.";
             int n = 0;
             foreach (var soul in data.spirits)
@@ -109,7 +109,7 @@ namespace AfterRiver.Presentation
             if (!state.HasLights) return;
             if (newcomersToday == 0)
             {
-                headline.text = day == state.LastDay ? "14일차   ·   마지막 심사" : $"{day}일차   ·   {Trial.Name(day)}";
+                headline.text = day == state.LastDay ? $"{day}일차   ·   마지막 심사" : $"{day}일차   ·   {Trial.Name(day)}";
                 laterDay.SetActive(false);
                 trialBrief.SetActive(true);
                 trialTitle.text = "직접 담기   ·   " + Trial.Goal(day);
@@ -124,14 +124,14 @@ namespace AfterRiver.Presentation
                     _ => "청·홍·금을 다 담고 첫 넋과 마지막 넋의 왼쪽 무늬를 맞추세요."
                 };
             }
-            if (day == 4)
+            if (day == ShiftProgress.LightsDay)
             {
                 dayTip.text = "왼쪽은 무늬, 오른쪽은 빛입니다. 초승달인 달토끼는 청빛, 갓선비는 홍빛입니다.\n청은 기다림, 홍은 그리움, 금은 미련입니다. 물품마다 보는 조건이 다릅니다.";
                 return;
             }
             dayTip.text = $"{Trial.Name(day)}   ·   직접 {Trial.Goal(day)}   /   실패하면 그 병의 품삯만 {Trial.Loss(day)}% 감소\n장비와 연쇄로 따라온 넋은 시련에 세지 않습니다. 놓기 전에 강가 위쪽에서 결과를 확인하세요.";
-            briefingNote.text = day == 5 ? "선임 승진 · 물품 6칸 개방   /   할당 초과 80닢까지 보유, 그 위의 80%는 천도금입니다." :
-                day == 14 ? "오늘 납부하면 일곱 인장이 모두 모입니다. 강림이 저승문에서 기다립니다." :
+            briefingNote.text = day == ShiftProgress.FirstOfferingDay ? $"{state.Rank} 승진 · 물품 {state.Slots}칸 개방   /   할당 초과 {ShiftProgress.ExemptSurplus}닢까지 보유, 그 위의 {ShiftProgress.OfferingPercent}%는 천도금입니다." :
+                day == state.LastDay ? "오늘 납부하면 일곱 인장이 모두 모입니다. 강림이 저승문에서 기다립니다." :
                 $"직접 담기 {state.Capacity}명   ·   물품 {charms.Length} / {state.Slots}칸   ·   보유 {state.wallet}닢   ·   인장 {(day - 1) / 2} / 7";
         }
 

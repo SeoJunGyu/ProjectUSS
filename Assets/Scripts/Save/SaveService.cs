@@ -268,7 +268,7 @@ namespace AfterRiver.Saves
                 if (start < 0 || end <= start) return false;
                 if (!content.Contains("\"gearLevels\"")) expected = expected.Remove(start, end - start);
                 var old = profile.shifts[0];
-                old.gearLevels = new int[5];
+                old.gearLevels = new int[GearRules.Count];
                 old.bottle = Array.Empty<int>();
                 old.uncorkRoll = old.previousDelivered = 0;
                 old.promotionPending = false;

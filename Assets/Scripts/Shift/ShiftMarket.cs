@@ -92,10 +92,10 @@ namespace AfterRiver.Presentation
         {
             shopMoney.text = "보유 명전    " + state.wallet + "닢";
             shopRank.text = $"{state.day}일차    /    {state.Rank} 차사    ·    {charms.Length} / {state.Slots}";
-            refreshText.text = state.restocked ? "진열 교체 사용 완료" : $"진열 6개 바꾸기  {MarketRules.RefreshCost}닢";
+            refreshText.text = state.restocked ? "진열 교체 사용 완료" : $"진열 {ShiftProgress.StockSize}개 바꾸기  {MarketRules.RefreshCost}닢";
             refreshText.color = state.restocked ? quiet : paper;
             leaveText.text = day == 1 ? "이튿날 출근" : $"{day + 1}일차 출근";
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < wares.Length; i++)
             {
                 int id = state.stock[i];
                 var item = data.charms[id - 1];
@@ -109,6 +109,9 @@ namespace AfterRiver.Presentation
                     $"{item.cost}닢   ·   {item.cost - state.wallet}닢 부족" :
                     buyLabel + "  " + item.cost + "닢";
                 prices[i].color = owned ? Mint : state.wallet < item.cost ? Danger : paper;
+            }
+            for (int i = 0; i < worn.Length; i++)
+            {
                 bool has = i < charms.Length;
                 worn[i].enabled = has;
                 if (has)
@@ -120,7 +123,7 @@ namespace AfterRiver.Presentation
                 else
                 {
                     bool free = i < state.Slots;
-                    belongings[i].text = free ? $"빈 칸   {i + 1}" : i == 4 ? "정식 승진 시" : "선임 승진 시";
+                    belongings[i].text = free ? $"빈 칸   {i + 1}" : i == ShiftProgress.StartingSlots ? "정식 승진 시" : "선임 승진 시";
                 }
                 belongings[i].color = has ? Mint : quiet;
             }
@@ -169,7 +172,7 @@ namespace AfterRiver.Presentation
             exchangeButton.text = $"교체   {item.cost}닢";
             exchangeWarning.text = index < 0 ? "반납할 물품을 고른 뒤 교체를 누르면 비용이 차감됩니다." :
                 $"{data.charms[charms[index] - 1].name} 반납   →   {item.name} 장착     ·     교체 후에는 되돌릴 수 없습니다.";
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < swapLabels.Length; i++)
             {
                 swapLabels[i].transform.parent.gameObject.SetActive(i < charms.Length);
                 if (i >= charms.Length) continue;
@@ -234,7 +237,7 @@ namespace AfterRiver.Presentation
             if (!CanShop || replacement.activeSelf) return;
             if (state.restocked || state.wallet < MarketRules.RefreshCost)
             {
-                shopHint.text = state.restocked ? "오늘 진열을 이미 한 번 바꿨습니다. 내일 다시 바꿀 수 있습니다." : "진열된 물품 6개를 바꾸려면 4닢이 필요합니다.";
+                shopHint.text = state.restocked ? "오늘 진열을 이미 한 번 바꿨습니다. 내일 다시 바꿀 수 있습니다." : $"진열된 물품 {ShiftProgress.StockSize}개를 바꾸려면 {MarketRules.RefreshCost}닢이 필요합니다.";
                 return;
             }
             restockBalance.text = $"교체 비용 {MarketRules.RefreshCost}닢     /     보유액 {state.wallet}닢 → {state.wallet - MarketRules.RefreshCost}닢";
@@ -255,7 +258,7 @@ namespace AfterRiver.Presentation
             restockPanel.SetActive(false);
             RefreshStall();
             Play(purse, .23f);
-            shopHint.text = "4닢을 내고 진열된 물품 6개를 바꿨습니다. 장착한 물품은 그대로입니다.";
+            shopHint.text = $"{MarketRules.RefreshCost}닢을 내고 진열된 물품 {ShiftProgress.StockSize}개를 바꿨습니다. 장착한 물품은 그대로입니다.";
         }
 
         private void StartTomorrow()

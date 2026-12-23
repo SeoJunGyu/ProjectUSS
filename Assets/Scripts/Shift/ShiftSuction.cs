@@ -10,6 +10,20 @@ namespace AfterRiver.Presentation
         private const float FlyTime = .84f;
         private const float Gap = .115f;
         private const int TraceCount = 8;
+        private const int CallClipCount = 3;
+        private const int BurstInterval = 5;
+        private const int FullGlowChain = 15;
+        private const int SecondRingChain = 10;
+        private const float MinChargeSeconds = .24f;
+        private const float MaxChargeSeconds = .42f;
+        private const float SpeedPerChain = .24f;
+        private const float MaxWaveSpeed = 2.4f;
+        private const float ChainFlightSeconds = .59f;
+        private const float ChainStaggerSeconds = .039f;
+        private const double ReducedWaveSeconds = .68;
+        private const float ShakeSeconds = .24f;
+        private const float BurstShakeSeconds = .34f;
+        private const float BurstStrength = 15f;
         private readonly RawImage[] wisps = new RawImage[HaulRules.MaxCollected];
         private readonly RawImage[] traces = new RawImage[HaulRules.MaxDirect * TraceCount];
         private readonly RawImage[] motes = new RawImage[48];
@@ -32,7 +46,7 @@ namespace AfterRiver.Presentation
             dim.gameObject.SetActive(false);
             refillSound = Resources.Load<AudioClip>("FirstShift/RiverRise");
             gearSound = Resources.Load<AudioClip>("FirstShift/Call0");
-            for (int i = 0; i < 3; i++) echoesSound[i] = Resources.Load<AudioClip>("FirstShift/Call" + (i + 1));
+            for (int i = 0; i < echoesSound.Length; i++) echoesSound[i] = Resources.Load<AudioClip>("FirstShift/Call" + (i + 1));
             lightPool = Art(dim.transform, halo, 640, 233, 274, 264);
             for (int i = 0; i < shockRings.Length; i++)
             {
@@ -56,8 +70,8 @@ namespace AfterRiver.Presentation
 
         private const float RiseTime = .58f;
         private readonly float[] ends = new float[HaulRules.BatchSize + 1];
-        private readonly Image[] priceBacks = new Image[40];
-        private readonly AudioClip[] echoesSound = new AudioClip[3];
+        private readonly Image[] priceBacks = new Image[ShiftProgress.BoardSize];
+        private readonly AudioClip[] echoesSound = new AudioClip[CallClipCount];
         private AudioClip refillSound, gearSound;
         private RectTransform riverField;
         private Text waveTitle;
@@ -66,16 +80,17 @@ namespace AfterRiver.Presentation
         private float flightEnd;
         private bool chainAnnounced;
         private int ChainNumber => activeWave == 0 ? 0 : result.ChainNumber(activeWave);
-        private int Intensity => Mathf.Min(3, ChainNumber);
-        private float ChainGlow => Mathf.InverseLerp(3, 15, ChainNumber);
-        // 다섯 번째마다 흡입 직전에 숨을 고른다. 구간이 바뀌어도 누적 횟수를 쓴다.
-        private float ChargeTime => ChainNumber > 0 && ChainNumber % 5 == 0 ? .24f + .18f * ChainGlow : 0;
+        private int Intensity => Mathf.Min(CallClipCount, ChainNumber);
+        private float ChainGlow => Mathf.InverseLerp(CallClipCount, FullGlowChain, ChainNumber);
+        // 일정 연쇄마다 흡입 직전에 숨을 고른다. 구간이 바뀌어도 누적 횟수를 쓴다.
+        private float ChargeTime => ChainNumber > 0 && ChainNumber % BurstInterval == 0
+            ? Mathf.Lerp(MinChargeSeconds, MaxChargeSeconds, ChainGlow) : 0;
         private AudioClip ChainCall(int number) => echoesSound[Mathf.Min(number, echoesSound.Length) - 1];
-        private float WaveSpeed => Mathf.Clamp(1 + (result.ChainNumber(activeWave) - 3) * .24f, 1, 2.4f);
-        private float Duration => activeWave == 0 ? FlyTime : .59f;
+        private float WaveSpeed => Mathf.Clamp(1 + (ChainNumber - CallClipCount) * SpeedPerChain, 1, MaxWaveSpeed);
+        private float Duration => activeWave == 0 ? FlyTime : ChainFlightSeconds;
         private float Delay(int i)
         {
-            if (activeWave > 0) return i * .039f;
+            if (activeWave > 0) return i * ChainStaggerSeconds;
             if (i < rules.Count) return i * Gap;
             return (rules.Count - 1) * Gap + .55f + (i - rules.Count) / 4 * .082f;
         }
@@ -91,7 +106,7 @@ namespace AfterRiver.Presentation
             if (!Motion)
             {
                 // 움직임을 줄여도 연쇄별 인원과 발동 물품은 순서대로 읽을 수 있게 한다.
-                arrivalTime += result.BatchChains * .68;
+                arrivalTime += result.BatchChains * ReducedWaveSeconds;
                 if (!result.IsContinuation && result.initial > 0) Play(gather, .4f);
                 return;
             }
@@ -262,7 +277,7 @@ namespace AfterRiver.Presentation
             }
             if (glow <= 0) return;
             // 충격파는 병을 중심으로 수면을 타고 퍼진다. 밝기는 가장자리로 갈수록 줄인다.
-            int rings = burst ? 3 : ChainNumber >= 10 ? 2 : 1;
+            int rings = burst ? shockRings.Length : ChainNumber >= SecondRingChain ? 2 : 1;
             for (int i = 0; i < rings; i++)
             {
                 var ripple = shockRings[i];
@@ -309,9 +324,9 @@ namespace AfterRiver.Presentation
         private void ShakeRiver(float seconds, bool burst)
         {
             // 가속된 연쇄에서도 충격의 길이는 실제 시간 기준으로 유지하고 상단 UI는 고정한다.
-            float t = Mathf.Clamp01(seconds / (burst ? .34f : .24f));
+            float t = Mathf.Clamp01(seconds / (burst ? BurstShakeSeconds : ShakeSeconds));
             float kick = Mathf.Sin(t * Mathf.PI) * (1 - t);
-            float strength = burst ? 15 : 4 + Intensity * 2;
+            float strength = burst ? BurstStrength : 4 + Intensity * 2;
             var shake = new Vector2(Mathf.Sin(32 * t), Mathf.Sin(23 * t)) * strength * kick;
             riverField.anchoredPosition = At(640, 360) + shake;
             ((RectTransform)dim.transform).anchoredPosition = At(640, 312) + shake;
@@ -323,7 +338,7 @@ namespace AfterRiver.Presentation
         {
             if (!Motion)
             {
-                while (activeWave < result.BatchChains && elapsed >= ends[0] + activeWave * .68)
+                while (activeWave < result.BatchChains && elapsed >= ends[0] + activeWave * ReducedWaveSeconds)
                     AnnounceChain(++activeWave);
                 if (elapsed >= arrivalTime) waveTitle.text = "";
                 return;

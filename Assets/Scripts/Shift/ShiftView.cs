@@ -17,27 +17,27 @@ namespace AfterRiver.Presentation
         private Texture2D atlas, circle, halo, bottle;
         private Font font;
         private CanvasGroup letter;
-        private readonly Text[] lightTags = new Text[40];
+        private readonly Text[] lightTags = new Text[ShiftProgress.BoardSize];
         private Text trialHint;
         private Text rank, money, count, guide, subtotal, details, attempt;
         private RectTransform fill, example, firstFocus, banner;
         private RawImage nextSoul;
         private GameObject popup, icons, vessel, lessonPanel;
-        private readonly Image[] markBacks = new Image[40];
+        private readonly Image[] markBacks = new Image[ShiftProgress.BoardSize];
         private Text popupTitle, popupBody;
-        private readonly Text[] slotName = new Text[6], slotValue = new Text[6];
-        private readonly Image[] slots = new Image[6];
-        private readonly RawImage[] charmImages = new RawImage[6];
-        private readonly RawImage[] face = new RawImage[40], shine = new RawImage[40], ring = new RawImage[40];
-        private readonly RawImage[] symbols = new RawImage[40];
-        private readonly Text[] amounts = new Text[40];
+        private readonly Text[] slotName = new Text[ShiftProgress.MaxSlots], slotValue = new Text[ShiftProgress.MaxSlots];
+        private readonly Image[] slots = new Image[ShiftProgress.MaxSlots];
+        private readonly RawImage[] charmImages = new RawImage[ShiftProgress.MaxSlots];
+        private readonly RawImage[] face = new RawImage[ShiftProgress.BoardSize], shine = new RawImage[ShiftProgress.BoardSize], ring = new RawImage[ShiftProgress.BoardSize];
+        private readonly RawImage[] symbols = new RawImage[ShiftProgress.BoardSize];
+        private readonly Text[] amounts = new Text[ShiftProgress.BoardSize];
         private readonly Image[] trail = new Image[HaulRules.MaxDirect];
         private readonly Text[] bookNames = new Text[12], bookTips = new Text[12];
         private readonly RawImage[] bookIcons = new RawImage[12];
-        private readonly Text[] dots = new Text[5];
+        private readonly Text[] dots = new Text[ShiftProgress.DailyAttempts];
         private readonly Texture2D[] marks = new Texture2D[3];
-        private readonly RawImage[] waves = new RawImage[10], echoes = new RawImage[6];
-        private readonly Text[] knots = new Text[6];
+        private readonly RawImage[] waves = new RawImage[10], echoes = new RawImage[ShiftProgress.MaxSlots];
+        private readonly Text[] knots = new Text[ShiftProgress.MaxSlots];
         private RectTransform mouth;
         private Text stamp;
         private ColorVisionMode palette;
@@ -64,7 +64,7 @@ namespace AfterRiver.Presentation
         }
 
         private BlueLanternSkin skin;
-        private readonly Image[] slotEdges = new Image[6];
+        private readonly Image[] slotEdges = new Image[ShiftProgress.MaxSlots];
 
         private Image Frame(Transform parent, string name, float x, float y, float w, float h,
             LanternPart part = LanternPart.Card)
@@ -185,7 +185,7 @@ namespace AfterRiver.Presentation
             fill = Box(transform, "Progress", 276, 61, 262, 5, Mint).rectTransform;
             fill.pivot = new Vector2(0, .5f);
             attempt = Label(transform, "Attempts", "남은 인양", 600, 46, 106, 17, quiet);
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < dots.Length; i++)
                 dots[i] = Label(transform, "Chance", "◆", 664 + i * 23, 46, 23, 17, Gold);
             ButtonAt(transform, "ShiftBook", "도감", 809, 46, 62, () => ShowPopup(1));
             ButtonAt(transform, "ShiftHelp", "도움말", 889, 46, 82, () => ShowPopup(2));
@@ -209,7 +209,7 @@ namespace AfterRiver.Presentation
                 trail[i].rectTransform.pivot = new Vector2(0, .5f);
                 trail[i].enabled = false;
             }
-            for (int i = 0; i < 40; i++)
+            for (int i = 0; i < face.Length; i++)
             {
                 float x = HaulRules.X(i), y = HaulRules.Y(i);
                 shine[i] = Art(field, halo, x, y, 92, 86);
@@ -233,7 +233,7 @@ namespace AfterRiver.Presentation
             guide.rectTransform.sizeDelta = new Vector2(-8, 0);
             ButtonAt(transform, "GearInfo", "장비", 91, 557, 108, OpenSmithy);
             Frame(transform, "Tray", 640, 648, 1232, 122, LanternPart.Tray);
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < slots.Length; i++)
             {
                 var tile = Frame(transform, "Charm" + i, 103 + 132 * i, 648, 124, 94, LanternPart.Slot);
                 slots[i] = tile;

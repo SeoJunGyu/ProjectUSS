@@ -16,12 +16,7 @@ namespace AfterRiver.Harvest
 
         public static int GatherCount(ShiftProgress state, int direct, bool triple, bool allSigns)
         {
-            var gear = state.gearLevels;
-            int total = direct;
-            if (triple) total += gear[1] * 2;
-            if (allSigns) total += gear[2] * 2;
-            if (total >= 8) total += gear[3] * 2;
-            return total;
+            return GearRules.Gather(state.gearLevels, direct, triple, allSigns);
         }
 
         // 마지막 직접 선택 칸에서 가까운 순서. 거리가 같으면 먼저 본 작은 자리 번호를 유지한다.
@@ -41,12 +36,12 @@ namespace AfterRiver.Harvest
 
         public ShiftProgress SealBottle(ShiftProgress state)
         {
-            if (!state.CanHaul || state.IsChoosing || state.gearLevels[4] == 0 ||
+            if (!state.CanHaul || state.IsChoosing || !state.HasCork ||
                 Count == 0 || Count > state.Capacity) return null;
             var next = state.Copy();
             next.bottle = new int[Count];
             Array.Copy(hand, next.bottle, Count);
-            next.uncorkRoll = 1 + Next(next) % 4;
+            next.uncorkRoll = 1 + Next(next) % GearRules.CorkOutcomes;
             return next;
         }
 
@@ -59,7 +54,7 @@ namespace AfterRiver.Harvest
         {
             if (!state.IsChoosing) throw new InvalidOperationException("저장된 병이 없습니다.");
             Prepare(state);
-            var choice = !open ? BottleChoice.Keep : state.uncorkRoll == 4 ? BottleChoice.Escape : BottleChoice.Double;
+            var choice = !open ? BottleChoice.Keep : state.uncorkRoll == GearRules.CorkOutcomes ? BottleChoice.Escape : BottleChoice.Double;
             return Forecast(state, choice);
         }
     }

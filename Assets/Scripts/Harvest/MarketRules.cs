@@ -22,7 +22,7 @@ namespace AfterRiver.Harvest
             var next = settled.Copy();
             next.report = ReportStage.Market;
             next.merchantPending = false;
-            next.promotionPending = next.day == 2 || next.day == 4;
+            next.promotionPending = ShiftProgress.IsPromotionDay(next.day + 1);
             next.stock = DrawStock(next, settled.day == 1);
             return next;
         }
@@ -57,10 +57,9 @@ namespace AfterRiver.Harvest
         {
             if (!state.longRun && id > 30) return false;
             if (id != 23 && id != 24) return CanSell(id, state.day);
-            var levels = state.gearLevels;
-            int possible = state.Capacity + 2 * (levels[1] + (state.day >= 2 ? levels[2] : 0));
-            if (possible >= 8) possible += 2 * levels[3];
-            if (levels[4] > 0) possible *= 2;
+            // 2일차 장터부터 다음 날에 세 무늬를 모두 담을 수 있다.
+            int possible = GearRules.Gather(state.gearLevels, state.Capacity, true, state.day >= 2);
+            if (state.HasCork) possible *= GearRules.DoubleFactor;
             return id == 23 ? possible >= state.Capacity + 2 : possible >= 10;
         }
 
@@ -68,7 +67,7 @@ namespace AfterRiver.Harvest
         {
             if (before.report != ReportStage.Market || (uint)index >= data.gear.Length) return null;
             int level = before.gearLevels[index];
-            if (level >= 2) return null;
+            if (level >= GearRules.MaxLevel) return null;
             int cost = data.gear[index].cost[level];
             if (before.wallet < cost) return null;
             var next = before.Copy();
@@ -96,7 +95,7 @@ namespace AfterRiver.Harvest
 
         private int[] DrawStock(ShiftProgress state, bool first)
         {
-            var row = new int[6];
+            var row = new int[ShiftProgress.StockSize];
             int filled = 0;
             if (first)
             {

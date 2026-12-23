@@ -23,7 +23,7 @@ namespace AfterRiver.Harvest
         {
             CopyRiver(state);
             // 마개 선택 전에도 봉인에 쓰일 추첨 한 번을 반영한다.
-            if (!state.IsChoosing && state.gearLevels[4] > 0) Next(river);
+            if (!state.IsChoosing && state.HasCork) Next(river);
             waveSizes[0] = haul.initial;
             triggered[0] = 0;
             for (int i = 0; i < haul.initial; i++) picks[0, i] = hand[i];
@@ -124,7 +124,7 @@ namespace AfterRiver.Harvest
         {
             int best = -1;
             float minimum = float.MaxValue;
-            for (int slot = 0; slot < 40; slot++)
+            for (int slot = 0; slot < ShiftProgress.BoardSize; slot++)
             {
                 if ((used & (1UL << slot)) != 0) continue;
                 float dx = X(slot) - X(anchor), dy = Y(slot) - Y(anchor);

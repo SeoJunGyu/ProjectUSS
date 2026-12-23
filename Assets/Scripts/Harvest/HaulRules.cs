@@ -38,7 +38,7 @@ namespace AfterRiver.Harvest
 
         public void CheckTable()
         {
-            if (spirits.Length != 12 || charms.Length != ShiftProgress.ItemCount || quotas.Length != ShiftProgress.Days || gear.Length != 5 ||
+            if (spirits.Length != 12 || charms.Length != ShiftProgress.ItemCount || quotas.Length != ShiftProgress.Days || gear.Length != GearRules.Count ||
                 columns != 12 || cellPixels != 24 || rowOrigin != "top")
                 throw new FormatException("인양 데이터 개수 오류");
             for (int i = 0; i < quotas.Length; i++)
@@ -58,7 +58,7 @@ namespace AfterRiver.Harvest
             }
             for (int i = 0; i < gear.Length; i++)
             {
-                if (gear[i].id != "g" + (i + 1).ToString("00") || gear[i].cost.Length != 2)
+                if (gear[i].id != "g" + (i + 1).ToString("00") || gear[i].cost.Length != GearRules.MaxLevel)
                     throw new FormatException("장비 ID 또는 단계 오류");
             }
 
@@ -66,7 +66,7 @@ namespace AfterRiver.Harvest
             {
                 bool soul = i < 12;
                 if (soul && (string.IsNullOrEmpty(spirits[i].tale) || spirits[i].firstDay < 1 || spirits[i].firstDay > 7 ||
-                    spirits[i].weight <= 0 || spirits[i].@base < 2 || spirits[i].@base > 8))
+                    spirits[i].weight <= 0 || spirits[i].@base < ShiftProgress.MinBasePay || spirits[i].@base > ShiftProgress.MaxBasePay))
                     throw new FormatException("영혼 배치 정보 오류");
                 var id = soul ? spirits[i].id : charms[i - 12].id;
                 int row = soul ? spirits[i].row : charms[i - 12].row;
@@ -91,24 +91,25 @@ namespace AfterRiver.Harvest
         public bool Doubled => initial > gathered;
         public int Subtotal => principal + allowance;
         public int trialLoss, itemLoss, missed;
-        public int Loss => Math.Min(75, trialLoss + itemLoss);
+        private const int MaxLossPercent = 75;
+        public int Loss => Math.Min(MaxLossPercent, trialLoss + itemLoss);
         public int PayAt(int bonus) => (int)Math.Min(int.MaxValue, (long)Subtotal * (100 + bonus) / 100 * (100 - Loss) / 100);
         public int Pay => PayAt(percent);
     }
 
     public sealed partial class HaulRules
     {
-        public const int HandLimit = 4;
+        public const int HandLimit = GearRules.BaseCapacity;
         public event Action<ShiftProgress, Haul> Committed;
         private readonly FerryTable data;
-        public const int MaxDirect = 6;
-        public const int MaxCollected = 36;
+        public const int MaxDirect = GearRules.MaxDirect;
+        public const int MaxCollected = GearRules.MaxCollected;
         public int Limit { get; private set; } = HandLimit;
         private readonly int[] hand = new int[MaxCollected];
         private readonly int[] bonuses = new int[MaxDirect];
         public int GetAllowance(int position) => bonuses[position];
-        private readonly float[] offsets = new float[40];
-        private readonly int[] crossed = new int[40];
+        private readonly float[] offsets = new float[ShiftProgress.BoardSize];
+        private readonly int[] crossed = new int[ShiftProgress.BoardSize];
         public int Count { get; private set; }
         public int this[int index] => hand[index];
 
@@ -156,7 +157,7 @@ namespace AfterRiver.Harvest
 
         public ShiftProgress StartDay(int seed, int day = 1, bool longRun = true)
         {
-            if (day < 1 || day > (longRun ? data.quotas.Length : 7)) throw new ArgumentOutOfRangeException(nameof(day));
+            if (day < 1 || day > (longRun ? data.quotas.Length : ShiftProgress.LegacyDays)) throw new ArgumentOutOfRangeException(nameof(day));
             var state = new ShiftProgress { longRun = longRun, day = day, randomState = Math.Max(1, seed % int.MaxValue) };
             state.runId = state.randomState;
             for (int i = 0; i < state.souls.Length; i++)
@@ -214,17 +215,23 @@ namespace AfterRiver.Harvest
 
         public void Clear() => Count = 0;
         public bool Contains(int slot) => Array.IndexOf(hand, slot, 0, Count) >= 0;
-        public static float X(int slot) => 164 + slot % 8 * 136;
-        public static float Y(int slot) => 152 + slot / 8 * 85;
+        // 1280×720 기준. 클릭과 드래그는 같은 중심 좌표와 판정 반경을 사용한다.
+        private const int OriginX = 164, OriginY = 152;
+        private const int ColumnSpacing = 136, RowSpacing = 85;
+        private const int HitRadius = 34;
+        private const int HitRadiusSquared = HitRadius * HitRadius;
+
+        public static float X(int slot) => OriginX + slot % ShiftProgress.BoardColumns * ColumnSpacing;
+        public static float Y(int slot) => OriginY + slot / ShiftProgress.BoardColumns * RowSpacing;
 
         public static int Near(float x, float y)
         {
-            int col = (int)Math.Round((x - X(0)) / 136);
-            int row = (int)Math.Round((y - Y(0)) / 85);
-            int i = row * 8 + col;
-            if (row < 0 || row >= 5 || col < 0 || col >= 8) return -1;
+            int col = (int)Math.Round((x - OriginX) / ColumnSpacing);
+            int row = (int)Math.Round((y - OriginY) / RowSpacing);
+            int i = row * ShiftProgress.BoardColumns + col;
+            if (row < 0 || row >= ShiftProgress.BoardRows || col < 0 || col >= ShiftProgress.BoardColumns) return -1;
             float dx = x - X(i), dy = y - Y(i);
-            return dx * dx + dy * dy <= 34 * 34 ? i : -1;
+            return dx * dx + dy * dy <= HitRadiusSquared ? i : -1;
         }
 
         // 한 프레임에 여러 넋을 지나도 진행 방향 순으로 담는다.
@@ -234,13 +241,13 @@ namespace AfterRiver.Harvest
             float dx = endX - x, dy = endY - y;
             float length = dx * dx + dy * dy;
             int hits = 0;
-            for (int i = 0; i < 40; i++)
+            for (int i = 0; i < ShiftProgress.BoardSize; i++)
             {
                 float a = X(i) - x, b = Y(i) - y;
                 float t = length == 0 ? 0 : Math.Max(0, Math.Min(1, (a * dx + b * dy) / length));
                 a -= dx * t;
                 b -= dy * t;
-                if (a * a + b * b > 34 * 34 || Contains(i)) continue;
+                if (a * a + b * b > HitRadiusSquared || Contains(i)) continue;
                 int index = hits++;
                 while (index > 0 && offsets[index - 1] > t)
                 {
@@ -291,8 +298,8 @@ namespace AfterRiver.Harvest
             int gathered = GatherCount(state, Count, triple, moon * jewel * star > 0);
             int finalCount = choice switch
             {
-                BottleChoice.Double => gathered * 2,
-                BottleChoice.Escape => state.gearLevels[4] == 2 ? gathered / 2 : 0,
+                BottleChoice.Double => gathered * GearRules.DoubleFactor,
+                BottleChoice.Escape => state.ProtectsHalf ? gathered / 2 : 0,
                 _ => gathered
             };
             result.gathered = gathered;
@@ -325,7 +332,7 @@ namespace AfterRiver.Harvest
             // 인원 조건(22~24)은 첫 구간 내에 확정된다. 이후 연쇄는 같은 가산율과 감액률을 쓴다.
             int total = result.collected + extraDelivered;
             var lights = ReadLights(state);
-            if (state.HasLights && !Trial.Passed(state.day, lights, distinct, triple, moon * jewel * star > 0, first == last))
+            if (state.HasTrial && !Trial.Passed(state.day, lights, distinct, triple, moon * jewel * star > 0, first == last))
                 result.trialLoss = Trial.Loss(state.day);
             ulong seen = 0;
             for (int i = 0; i < charms.Length; i++)
@@ -383,7 +390,7 @@ namespace AfterRiver.Harvest
         private static bool CheckDay(int id, ShiftProgress before) => id switch
         {
             13 => before.actionId == 0,
-            14 => before.actionId == 4,
+            14 => before.actionId == ShiftProgress.DailyAttempts - 1,
             15 => IsSundialTurn(before.actionId),
             16 => before.earnings * 2L < before.Quota,
             17 => before.Shortfall == 0,

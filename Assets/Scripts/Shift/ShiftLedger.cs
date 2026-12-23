@@ -244,7 +244,7 @@ namespace AfterRiver.Presentation
                 reportStatus.text = state.Remaining > 0 ? $"지금 납부하면 남은 인양 {state.Remaining}회를 포기합니다" :
                     (state.earnings - result.Pay < state.Quota && finalHaul && result.Pay > 0 ?
                         "마지막 인양으로 할당 달성" : "오늘 인양을 모두 마쳤습니다");
-                reportNote.text = state.longRun && day >= 5 ? "할당을 넘긴 80닢까지는 내 몫입니다. 그보다 더 번 금액의 80%는 천도금으로 냅니다." : state.Remaining > 0 ? "더 인양해서 번 품삯은 전부 순수입에 더해집니다." :
+                reportNote.text = state.HasOffering ? $"할당을 넘긴 {ShiftProgress.ExemptSurplus}닢까지는 내 몫입니다. 그보다 더 번 금액의 {ShiftProgress.OfferingPercent}%는 천도금으로 냅니다." : state.Remaining > 0 ? "더 인양해서 번 품삯은 전부 순수입에 더해집니다." :
                     "납부를 확정하면 순수입이 지갑에 들어갑니다.";
             }
         }

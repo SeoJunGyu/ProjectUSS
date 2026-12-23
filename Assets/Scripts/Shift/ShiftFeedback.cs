@@ -50,7 +50,7 @@ namespace AfterRiver.Presentation
                 orderBadges[i].color = bonus > 0 ? Gold : paper;
             }
 
-            if (state.HasLights && day >= 5)
+            if (state.HasTrial)
             {
                 bool passed = result.trialLoss == 0;
                 trialHint.color = passed ? Mint : Danger;
@@ -62,7 +62,7 @@ namespace AfterRiver.Presentation
             float expected = Mathf.Clamp01((state.earnings + result.Pay) / (float)state.Quota);
             estimated.anchoredPosition = At(276 + current, 61);
             estimated.sizeDelta = new Vector2(Mathf.Max(0, expected * 262 - current), 5);
-            if (!result.Continues && state.gearLevels[4] == 0 && state.earnings < state.Quota && expected >= 1)
+            if (!result.Continues && !state.HasCork && state.earnings < state.Quota && expected >= 1)
                 guide.text = "놓으면 오늘 할당 달성   ·   +" + result.Pay + "닢";
         }
 
@@ -74,7 +74,7 @@ namespace AfterRiver.Presentation
 
         private void HideReceipt()
         {
-            trialHint.transform.parent.gameObject.SetActive(state != null && state.HasLights && day >= 5);
+            trialHint.transform.parent.gameObject.SetActive(state != null && state.HasTrial);
             reward.gameObject.SetActive(false);
             money.transform.localScale = Vector3.one;
             foreach (var spark in sparks) spark.enabled = false;
@@ -99,7 +99,7 @@ namespace AfterRiver.Presentation
             reward.gameObject.SetActive(true);
             reward.alpha = 1;
             posted.text = crossedGoal ? "◆   오늘 할당 달성    ·    +" + awarded + "닢   ◆" :
-                "인계 완료    +" + awarded + "닢    ·    남은 인양 " + (5 - state.actionId) + "회";
+                "인계 완료    +" + awarded + "닢    ·    남은 인양 " + state.Remaining + "회";
             if (crossedGoal)
             {
                 Play(voices[2].clip, .20f);

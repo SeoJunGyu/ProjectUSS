@@ -13,9 +13,9 @@ namespace AfterRiver.Presentation
         private Text repeatLabel;
         private string BottleAction => state.lastBottleOpen ? "마개 열기" : "그대로 인계";
         private Text promotionTitle, promotionDetail, promotionSeal;
-        private readonly Text[] gearNames = new Text[5], gearPrices = new Text[5], outcomes = new Text[3];
-        private readonly RectTransform[] gearRows = new RectTransform[5];
-        private readonly Image[] pips = new Image[10];
+        private readonly Text[] gearNames = new Text[GearRules.Count], gearPrices = new Text[GearRules.Count], outcomes = new Text[3];
+        private readonly RectTransform[] gearRows = new RectTransform[GearRules.Count];
+        private readonly Image[] pips = new Image[GearRules.Count * GearRules.MaxLevel];
         private float hammerTime, sealTime;
         private int struck = -1;
         private AudioClip hammer, escapeWind, appointment, lastBell, parting;
@@ -32,13 +32,15 @@ namespace AfterRiver.Presentation
             forgeTitle = Label(page, "SmithHeading", "", 212, 54, 362, 32, Gold, 60);
             forgeCash = Label(page, "SmithWallet", "", 891, 54, 360, 21, Mint);
             Label(page, "CraftRule", "장비는 물품 칸을 쓰지 않고 다음 날에도 유지됩니다. 새 출근을 시작하면 초기화됩니다.", 548, 103, 1008, 18, paper);
+            int bonus = GearRules.ExtraPerLevel;
+            int maxBonus = bonus * GearRules.MaxLevel;
             string[] tips =
             {
-                "한 번에 직접 담을 수 있는 영혼이 4명 → 5명 → 6명으로 늘어납니다.",
-                "같은 무늬를 셋 연속으로 담으면 주변 영혼을 2명 → 4명 더 데려옵니다.",
-                "초승달·마름모·별을 모두 담으면 주변에서 2명 → 4명 더 데려옵니다.",
-                "마개를 열기 전에 8명 이상 모이면 자동으로 2명 → 4명을 더 모읍니다.",
-                "열면 75%로 인원이 두 배가 됩니다. 실패하면 모두 도망갑니다.\n2단계에서는 실패해도 절반을 지킵니다. 홀수는 내림합니다."
+                $"한 번에 직접 담을 수 있는 영혼이 {GearRules.BaseCapacity}명 → {GearRules.BaseCapacity + 1}명 → {GearRules.MaxDirect}명으로 늘어납니다.",
+                $"같은 무늬를 셋 연속으로 담으면 주변 영혼을 {bonus}명 → {maxBonus}명 더 데려옵니다.",
+                $"초승달·마름모·별을 모두 담으면 주변에서 {bonus}명 → {maxBonus}명 더 데려옵니다.",
+                $"마개를 열기 전에 {GearRules.CrowdThreshold}명 이상 모이면 자동으로 {bonus}명 → {maxBonus}명을 더 모읍니다.",
+                $"열면 {GearRules.SuccessPercent}%로 인원이 두 배가 됩니다. 실패하면 모두 도망갑니다.\n{GearRules.MaxLevel}단계에서는 실패해도 절반을 지킵니다. 홀수는 내림합니다."
             };
             for (int i = 0; i < gearRows.Length; i++)
             {
@@ -46,8 +48,8 @@ namespace AfterRiver.Presentation
                 var row = Frame(page, "Equipment" + i, 548, 174 + i * 78, 1026, 70).rectTransform;
                 gearRows[i] = row;
                 gearNames[i] = Label(row, "GearName" + i, "", 102, 26, 190, 19, Gold);
-                for (int level = 0; level < 2; level++)
-                    pips[2 * i + level] = Box(row, "Level", 75 + 55 * level, 52, 49, 5, quiet);
+                for (int level = 0; level < GearRules.MaxLevel; level++)
+                    pips[GearRules.MaxLevel * i + level] = Box(row, "Level", 75 + 55 * level, 52, 49, 5, quiet);
                 Label(row, "GearRule" + i, tips[i], 516, 35, 635, 16, paper, 64).alignment = TextAnchor.MiddleLeft;
                 gearPrices[i] = ButtonAt(row, "Upgrade" + i, "", 919, 35, 180, () => UpgradeGear(index));
             }
@@ -78,13 +80,13 @@ namespace AfterRiver.Presentation
                 int level = state.gearLevels[i];
                 var gear = data.gear[i];
                 gearNames[i].text = gear.name + "   " + level + "단계";
-                for (int j = 0; j < 2; j++)
-                    pips[2 * i + j].color = level > j ? Gold : new Color32(60, 79, 92, 255);
-                int price = level == 2 ? 0 : gear.cost[level];
-                gearPrices[i].text = level == 2 ? "강화 완료" : !shop ? $"다음 단계 {price}닢" :
+                for (int j = 0; j < GearRules.MaxLevel; j++)
+                    pips[GearRules.MaxLevel * i + j].color = level > j ? Gold : new Color32(60, 79, 92, 255);
+                int price = level == GearRules.MaxLevel ? 0 : gear.cost[level];
+                gearPrices[i].text = level == GearRules.MaxLevel ? "강화 완료" : !shop ? $"다음 단계 {price}닢" :
                     price > state.wallet ? $"{price}닢 · 잔액 부족" : $"강화  {price}닢";
-                gearPrices[i].color = level == 2 ? Mint : price > state.wallet ? Danger : paper;
-                gearPrices[i].transform.parent.GetComponent<Button>().interactable = shop && level < 2;
+                gearPrices[i].color = level == GearRules.MaxLevel ? Mint : price > state.wallet ? Danger : paper;
+                gearPrices[i].transform.parent.GetComponent<Button>().interactable = shop && level < GearRules.MaxLevel;
             }
         }
 
@@ -93,7 +95,7 @@ namespace AfterRiver.Presentation
             if (step != Step.Market || !smithy.activeSelf || inputFrame == Time.frameCount || struck >= 0) return;
             var gear = data.gear[index];
             int level = state.gearLevels[index];
-            if (level >= 2) return;
+            if (level >= GearRules.MaxLevel) return;
             int cost = gear.cost[level];
             if (state.wallet < cost)
             {
@@ -150,7 +152,7 @@ namespace AfterRiver.Presentation
 
         private void RefreshRepeatChoice()
         {
-            bool visible = !preview && state.gearLevels[4] > 0;
+            bool visible = !preview && state.HasCork;
             riverRepeat.gameObject.SetActive(visible);
             banner.anchoredPosition = At(visible ? 610 : 640, 557);
             banner.sizeDelta = new Vector2(visible ? 913 : 973, 38);
@@ -161,7 +163,7 @@ namespace AfterRiver.Presentation
 
         private void SetRepeatChoice(bool repeat)
         {
-            if (preview || closing || state.gearLevels[4] == 0 || (step != Step.Ready && step != Step.Bottle))
+            if (preview || closing || !state.HasCork || (step != Step.Ready && step != Step.Bottle))
             {
                 RefreshRepeatChoice();
                 return;
@@ -173,7 +175,7 @@ namespace AfterRiver.Presentation
                 Play(seal, .13f);
                 if (step == Step.Ready)
                     guide.text = !repeat ? "인양할 때마다 마개를 열지 묻습니다." :
-                        state.lastBottleOpen ? "자동으로 마개를 엽니다. 실패 확률은 25%입니다." : "마개를 열지 않고 그대로 인계합니다.";
+                        state.lastBottleOpen ? $"자동으로 마개를 엽니다. 실패 확률은 {GearRules.FailurePercent}%입니다." : "마개를 열지 않고 그대로 인계합니다.";
             }
             RefreshRepeatChoice();
         }
@@ -184,7 +186,7 @@ namespace AfterRiver.Presentation
             var page = Window(corkPanel.transform, "BottlePage", 640, 360, 934, 552).transform;
             Label(page, "CorkTitle", "도깨비 마개를 여시겠습니까?", 467, 62, 686, 30, paper, 60);
             corkSummary = Label(page, "InBottle", "", 467, 109, 812, 19, quiet);
-            string[] captions = { "그대로 인계", "개방 성공  75%", "개방 실패  25%" };
+            string[] captions = { "그대로 인계", $"개방 성공  {GearRules.SuccessPercent}%", $"개방 실패  {GearRules.FailurePercent}%" };
             for (int i = 0; i < 3; i++)
             {
                 var box = Frame(page, "Forecast", 183 + i * 284, 222, 260, 156).transform;
@@ -226,7 +228,7 @@ namespace AfterRiver.Presentation
                 corkSummary.text = $"직접 {rules.Count}명   +   장비 {haul.gathered - rules.Count}명   /   남은 인양 {state.Remaining}회";
                 if (haul.Loss > 0) corkSummary.text += $"   ·   시련 -{haul.trialLoss}%   물품 -{haul.itemLoss}% 반영";
             }
-            corkNote.text = (state.gearLevels[4] == 2 ? "실패하면 절반만 남습니다." : "실패하면 이번 병의 넋이 모두 달아납니다.") +
+            corkNote.text = (state.ProtectsHalf ? "실패하면 절반만 남습니다." : "실패하면 이번 병의 넋이 모두 달아납니다.") +
                 $"   이미 번 {state.earnings}닢은 그대로입니다.\n어느 쪽을 선택해도 인양 기회 1회를 씁니다.";
         }
 

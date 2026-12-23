@@ -12,9 +12,9 @@ namespace AfterRiver.Presentation
         private GameObject stall, catalogue, replacement;
         private RectTransform counter;
         private RawImage parcel;
-        private readonly RawImage[] wares = new RawImage[6], worn = new RawImage[6], entries = new RawImage[12];
-        private readonly Text[] wareNames = new Text[6], requirements = new Text[6], prices = new Text[6];
-        private readonly Text[] belongings = new Text[6], swapLabels = new Text[6], entriesTitle = new Text[12], entriesRule = new Text[12];
+        private readonly RawImage[] wares = new RawImage[ShiftProgress.StockSize], worn = new RawImage[ShiftProgress.MaxSlots], entries = new RawImage[12];
+        private readonly Text[] wareNames = new Text[ShiftProgress.StockSize], requirements = new Text[ShiftProgress.StockSize], prices = new Text[ShiftProgress.StockSize];
+        private readonly Text[] belongings = new Text[ShiftProgress.MaxSlots], swapLabels = new Text[ShiftProgress.MaxSlots], entriesTitle = new Text[12], entriesRule = new Text[12];
         private readonly RectTransform[] lanterns = new RectTransform[2];
         private Text pageLabel, restockBalance;
         private GameObject restockPanel;
@@ -41,7 +41,7 @@ namespace AfterRiver.Presentation
             shopRank = Label(counter, "MarketRank", "", 204, 69, 355, 19, paper);
             shopMoney = Label(counter, "Wallet", "", 1071, 69, 349, 24, Gold);
 
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < wares.Length; i++)
             {
                 int index = i;
                 var card = Frame(counter, "Ware" + i, ShelfX(i), ShelfY(i), 366, 128).transform;
@@ -58,7 +58,7 @@ namespace AfterRiver.Presentation
             }
             Frame(counter, "Bag", 640, 510, 1142, 106);
             Label(counter, "BagTitle", "◆    장착한 물품    ◆", 640, 427, 460, 19, Gold);
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < worn.Length; i++)
             {
                 int index = i;
                 var slot = Frame(counter, "Worn" + i, BagX(i), 510, 174, 88, LanternPart.Slot);
@@ -100,8 +100,8 @@ namespace AfterRiver.Presentation
         {
             restockPanel = Overlay("RestockPanel");
             var panel = Window(restockPanel.transform, "ChangeShelf", 640, 360, 736, 348).transform;
-            Label(panel, "ChangeHeading", "진열된 물품 6개를 전부 바꿀까요?", 368, 55, 686, 27, Gold);
-            Label(panel, "ChangeNotice", "다른 물품 6개가 무작위로 진열됩니다. 구매는 별도입니다.\n장착한 물품은 그대로이며, 하루에 한 번만 바꿀 수 있습니다.",
+            Label(panel, "ChangeHeading", $"진열된 물품 {ShiftProgress.StockSize}개를 전부 바꿀까요?", 368, 55, 686, 27, Gold);
+            Label(panel, "ChangeNotice", $"다른 물품 {ShiftProgress.StockSize}개가 무작위로 진열됩니다. 구매는 별도입니다.\n장착한 물품은 그대로이며, 하루에 한 번만 바꿀 수 있습니다.",
                 368, 132, 696, 19, paper, 82);
             restockBalance = Label(panel, "ChangeCost", "", 368, 211, 688, 21, Mint);
             ButtonAt(panel, "ConfirmRestock", "진열 바꾸기", 229, 285, 236, ConfirmRestock);
@@ -114,7 +114,7 @@ namespace AfterRiver.Presentation
             var panel = Window(replacement.transform, "Exchange", 640, 360, 892, 480).transform;
             Label(panel, "ExchangeTitle", "반납할 물품 선택", 446, 50, 830, 28, Gold);
             choosePrompt = Label(panel, "ExchangeCost", "", 446, 119, 840, 20, paper, 84);
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < swapLabels.Length; i++)
             {
                 int index = i;
                 swapLabels[i] = ButtonAt(panel, "Swap" + i, "", 235 + i % 2 * 422, 198 + i / 2 * 62, 398,

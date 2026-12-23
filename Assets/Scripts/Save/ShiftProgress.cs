@@ -23,7 +23,7 @@ namespace AfterRiver.Saves
         public bool tutorialRun;
         public bool orderPending;
         public bool merchantPending;
-        public int[] gearLevels = new int[5];
+        public int[] gearLevels = new int[GearRules.Count];
         public int[] bottle = Array.Empty<int>();
         public int uncorkRoll;
         public int previousDelivered;
@@ -32,16 +32,44 @@ namespace AfterRiver.Saves
         public bool lastBottleOpen;
         public bool dailyStoryRead;
         public int runId;
-        public int[] souls = new int[40];
+        public int[] souls = new int[BoardSize];
 
         // 이전 세이브에는 longRun이 없으므로 기존 7일 계약과 납부액을 그대로 유지한다.
         public bool longRun;
+        // 판 크기는 저장된 영혼 배열의 길이와 드래그 판정에 함께 사용한다.
+        public const int BoardColumns = 8;
+        public const int BoardRows = 5;
+        public const int BoardSize = BoardColumns * BoardRows;
+        public const int StockSize = 6;
+        public const int LegacyDays = 7;
         public const int Days = 14;
-        public int LastDay => longRun ? Days : 7;
-        public bool HasLights => longRun && day >= 4;
+        public const int LightsDay = 4;
+        public const int FirstPromotionDay = 3;
+        public const int SecondPromotionDay = 5;
+        public const int FirstTrialDay = 5;
+        public const int FirstOfferingDay = 5;
+        public const int ExemptSurplus = 80;
+        public const int OfferingPercent = 80;
+        public const int MinBasePay = 2;
+        public const int MaxBasePay = 8;
+
+        // 물품 보너스를 포함한 저장 검증용 1인당 품삯 상한.
+        private const int MaxLongRunPay = 28;
+        private const int MaxLegacyPay = 22;
+        private int MaxPayPerSoul => equipped == null || equipped.Length == 0
+            ? MaxBasePay
+            : longRun ? MaxLongRunPay : MaxLegacyPay;
+
+        public int LastDay => longRun ? Days : LegacyDays;
+        public bool HasLights => longRun && day >= LightsDay;
+        public bool HasTrial => longRun && day >= FirstTrialDay;
+        public bool HasOffering => longRun && day >= FirstOfferingDay;
+        public bool HasCork => gearLevels[GearRules.CorkIndex] > 0;
+        public bool ProtectsHalf => gearLevels[GearRules.CorkIndex] == GearRules.MaxLevel;
+        public static bool IsPromotionDay(int number) => number == FirstPromotionDay || number == SecondPromotionDay;
         public int Quota => Due(day);
         public int Due(int number) => longRun ? QuotaForDay(number) : LegacyQuota(number);
-        private static readonly int[] dues = { 36, 56, 82, 110, 145, 185, 235, 290, 345, 405, 470, 530, 585, 640 };
+        private static readonly int[] dues = { FirstQuota, 56, 82, 110, 145, 185, 235, 290, 345, 405, 470, 530, 585, 640 };
 
         public static int QuotaForDay(int day)
         {
@@ -55,9 +83,9 @@ namespace AfterRiver.Saves
             _ => throw new ArgumentOutOfRangeException(nameof(day))
         };
         private int RankDay => report == ReportStage.Market ? day + 1 : day;
-        public string Rank => IsCleared ? "수석" : RankDay >= 5 ? "선임" : RankDay >= 3 ? "정식" : "수습";
+        public string Rank => IsCleared ? "수석" : RankDay >= SecondPromotionDay ? "선임" : RankDay >= FirstPromotionDay ? "정식" : "수습";
         public int Slots => SlotsForDay(RankDay);
-        public int Capacity => 4 + gearLevels[0];
+        public int Capacity => GearRules.BaseCapacity + gearLevels[GearRules.CapacityIndex];
         public bool IsChoosing => bottle.Length > 0;
         public bool IsCleared => day == LastDay && report == ReportStage.Settled;
         public int TotalDelivered => previousDelivered + delivered;
@@ -82,7 +110,7 @@ namespace AfterRiver.Saves
         public int Shortfall => Math.Max(0, Quota - earnings);
         public int offered;
         public int Surplus => Math.Max(0, earnings - Quota);
-        public int Offering => longRun && day >= 5 ? (int)(Math.Max(0, Surplus - 80) * 4L / 5) : 0;
+        public int Offering => HasOffering ? (int)(Math.Max(0L, Surplus - ExemptSurplus) * OfferingPercent / 100) : 0;
         public int Payment => Quota + Offering;
         public int NetIncome => Surplus - Offering;
         public int OpeningBalance => report == ReportStage.Settled ? wallet - NetIncome : wallet;
@@ -119,36 +147,37 @@ namespace AfterRiver.Saves
         public static int SlotsForPromotions(int count) =>
             StartingSlots + Math.Min(Math.Max(count, 0), MaxSlots - StartingSlots);
         public static int SlotsForDay(int dayNumber) =>
-            SlotsForPromotions(dayNumber >= 5 ? 2 : dayNumber >= 3 ? 1 : 0);
+            SlotsForPromotions(dayNumber >= SecondPromotionDay ? 2 : dayNumber >= FirstPromotionDay ? 1 : 0);
 
         public bool IsValid()
         {
             if (day < 1 || day > LastDay) return false;
-            if (offered < 0 || offered > (longRun && day > 5 ? previousDelivered * 28L : 0)) return false;
-            if (runId <= 0 || randomState <= 0 || randomState == int.MaxValue || souls == null || souls.Length != 40 ||
-                actionId < 0 || actionId > DailyAttempts || gearLevels == null || gearLevels.Length != 5 ||
+            if (offered < 0 || offered > (longRun && day > FirstOfferingDay ? (long)previousDelivered * MaxLongRunPay : 0)) return false;
+            if (runId <= 0 || randomState <= 0 || randomState == int.MaxValue || souls == null || souls.Length != BoardSize ||
+                actionId < 0 || actionId > DailyAttempts || gearLevels == null || gearLevels.Length != GearRules.Count ||
                 previousDelivered < 0 || (day == 1 && previousDelivered != 0) || previousDelivered + (long)delivered > int.MaxValue || bottle == null || delivered < 0 ||
-                (gearLevels[4] == 0 && delivered < actionId) || (actionId == 0 && delivered != 0) ||
-                earnings < (longRun && day >= 5 ? 0 : delivered * 2L) || earnings > (long)delivered * (equipped != null && equipped.Length > 0 ? (longRun ? 28 : 22) : 8))
+                (!HasCork && delivered < actionId) || (actionId == 0 && delivered != 0) ||
+                earnings < (HasTrial ? 0 : (long)delivered * MinBasePay) || earnings > (long)delivered * MaxPayPerSoul)
             {
                 return false;
             }
 
-            foreach (int level in gearLevels) if (level < 0 || level > 2) return false;
-            int maxCount = Capacity + 2 * (gearLevels[1] + gearLevels[2] + gearLevels[3]);
-            if (!ValidItems(equipped, Slots) || !ValidItems(stock, 6)) return false;
+            foreach (int level in gearLevels) if (level < 0 || level > GearRules.MaxLevel) return false;
+            int maxCount = Capacity + GearRules.ExtraPerLevel * (gearLevels[GearRules.TripleIndex] +
+                gearLevels[GearRules.AllSignsIndex] + gearLevels[GearRules.CrowdIndex]);
+            if (!ValidItems(equipped, Slots) || !ValidItems(stock, StockSize)) return false;
             // 장터에서는 오늘 사용했던 연쇄 물품을 교체했을 수 있다.
             bool canChain = report == ReportStage.Market;
             foreach (int id in equipped)
                 if (id is >= 25 and <= 30 or >= 34 and <= 37 or 41) canChain = true;
-            if (!canChain && delivered > actionId * maxCount * (gearLevels[4] > 0 ? 2 : 1)) return false;
-            if (promotionPending && (report != ReportStage.Market || (day != 2 && day != 4))) return false;
+            if (!canChain && delivered > actionId * maxCount * (HasCork ? GearRules.DoubleFactor : 1)) return false;
+            if (promotionPending && (report != ReportStage.Market || !IsPromotionDay(day + 1))) return false;
             if (IsChoosing)
             {
-                if (!CanHaul || briefingPending || orderPending || gearLevels[4] == 0 ||
-                    bottle.Length > Capacity || uncorkRoll < 1 || uncorkRoll > 4) return false;
+                if (!CanHaul || briefingPending || orderPending || !HasCork ||
+                    bottle.Length > Capacity || uncorkRoll < 1 || uncorkRoll > GearRules.CorkOutcomes) return false;
                 for (int i = 0; i < bottle.Length; i++)
-                    if ((uint)bottle[i] >= 40 || Array.IndexOf(bottle, bottle[i]) != i) return false;
+                    if ((uint)bottle[i] >= BoardSize || Array.IndexOf(bottle, bottle[i]) != i) return false;
             }
             else if (uncorkRoll != 0) return false;
             if (orderPending && (day != 1 || actionId != 0 || report != ReportStage.River)) return false;
@@ -157,7 +186,7 @@ namespace AfterRiver.Saves
             if (briefingPending && (day < 2 || actionId != 0 || report != ReportStage.River)) return false;
             if (report == ReportStage.Market)
             {
-                if (stock.Length != 6 || Shortfall > 0 || day >= LastDay) return false;
+                if (stock.Length != StockSize || Shortfall > 0 || day >= LastDay) return false;
             }
             else if (stock.Length != 0 || restocked) return false;
 

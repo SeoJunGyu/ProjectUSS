@@ -5,7 +5,7 @@
 **하루 다섯 번의 인양으로 열나흘 동안 저승의 할당액을 채우는 2D 로그라이트입니다.** 강 위의 영혼을 드래그해 호리병에 담고, 납부 후 남은 품삯으로 장비와 물품을 마련합니다. 어떤 물품을 조합하느냐에 따라 한 번의 인양이 수십 번의 연쇄로 이어집니다.
 
 **서준규 · 개인 프로젝트**<br>
-Unity 6000.7.1f1 · C# · uGUI · AudioMixer · Unity Test Framework · Windows x64
+Unity 6000.7.1f1 · C# · uGUI · AudioMixer · Windows x64
 
 ## 내가 맡은 일
 
@@ -17,7 +17,7 @@ Unity 6000.7.1f1 · C# · uGUI · AudioMixer · Unity Test Framework · Windows 
 | 첫 인양에서만 네 영혼을 순서대로 연결하도록 안내합니다. | 직전에 모은 영혼의 문양·빛·종류로 다음 연쇄를 판정합니다. |
 
 - **인양과 성장**　[영혼 12종과 물품 42종](Assets/AfterRiver/Resources/FirstShift/Ferry.json)의 등장 시기와 발동 조건을 구성했습니다. 승진하면 장착 칸이 4칸에서 최대 6칸으로 늘어납니다.
-- **저장과 복구**　[출근 기록 3칸](Assets/Scripts/Save/SaveSlots.cs)과 [중단·손상 기록 복원](Assets/Scripts/Save/SaveRecovery.cs#L181)을 구현했습니다. 14일 계약을 추가하면서 [기존 7일 기록의 종료 조건](Assets/Scripts/Save/ShiftProgress.cs#L38-L42)도 유지했습니다.
+- **저장과 복구**　[출근 기록 3칸](Assets/Scripts/Save/SaveSlots.cs)과 [중단·손상 기록 복원](Assets/Scripts/Save/SaveRecovery.cs#L181)을 구현했습니다. 14일 계약을 추가하면서 [기존 7일 기록의 종료 조건](Assets/Scripts/Save/ShiftProgress.cs#L44-L63)도 유지했습니다.
 - **화면과 연출**　[공통 픽셀 UI](Assets/Scripts/UI/BlueLanternSkin.cs)와 [첫 만남 대화](Assets/Scripts/Shift/ShiftEncounters.cs), [강림차사 승계 장면](Assets/Scripts/Shift/ShiftSuccession.cs)을 구성했습니다.
 
 ## 플레이 테스트에서 발견하고 고친 문제
@@ -31,8 +31,8 @@ Unity 6000.7.1f1 · C# · uGUI · AudioMixer · Unity Test Framework · Windows 
 한 번에 계산하는 양을 **최대 8회**로 나누고, 조건이 맞으면 다음 구간으로 이어지게 했습니다. 연쇄 자체에는 횟수 제한이 없습니다.
 
 1. [`CollectChains`](Assets/Scripts/Harvest/HaulChains.cs#L55-L75)가 빈자리를 채우고 다음 발동 조건을 판정합니다. 구간이 끝나면 다음에 사용할 난수 상태를 남깁니다.
-2. [`ContinuePayment`](Assets/Scripts/Shift/ShiftEffects.cs#L137-L152)가 이전 연출을 정리한 뒤 같은 배열을 다음 구간에 재사용합니다. 플레이어는 Space로 구간 연출을 넘기거나 우클릭·Esc로 확보한 금액을 정산할 수 있습니다.
-3. [`ApplyHaul`](Assets/Scripts/Harvest/HaulRules.cs#L424-L446)은 누적 결과에서 이미 지급한 만큼을 빼고 차액만 반영합니다. 인양 기회는 첫 구간에만 차감합니다.
+2. [`ContinuePayment`](Assets/Scripts/Shift/ShiftEffects.cs#L138-L151)가 이전 연출을 정리한 뒤 같은 배열을 다음 구간에 재사용합니다. 플레이어는 Space로 구간 연출을 넘기거나 우클릭·Esc로 확보한 금액을 정산할 수 있습니다.
+3. [`ApplyHaul`](Assets/Scripts/Harvest/HaulRules.cs#L431-L453)은 누적 결과에서 이미 지급한 만큼을 빼고 차액만 반영합니다. 인양 기회는 첫 구간에만 차감합니다.
 
 ```csharp
 long earnings = (long)before.earnings + haul.Pay - previous.Pay;
@@ -49,7 +49,7 @@ long delivered = (long)before.delivered + haul.collected - previous.collected;
 
 ![15연쇄에서 호리병을 중심으로 금빛과 청록색 파동이 퍼지는 화면](Docs/Portfolio/chain-15.png)
 
-기존에는 4연쇄가 되면 첫 번째 효과음으로 돌아가 상승감이 끊겼습니다. [3연쇄부터 마지막 효과음을 유지](Assets/Scripts/Shift/ShiftSuction.cs#L68-L73)하고, 5연쇄마다 잠시 빛을 모은 뒤 파동을 터뜨렸습니다. 인양 속도가 빨라져도 [강가가 흔들리는 시간](Assets/Scripts/Shift/ShiftSuction.cs#L281-L323)은 일정하게 유지합니다. 상단 정보는 고정하고 움직임 줄이기를 켜면 대기와 흔들림을 생략합니다.
+기존에는 4연쇄가 되면 첫 번째 효과음으로 돌아가 상승감이 끊겼습니다. [3연쇄부터 마지막 효과음을 유지](Assets/Scripts/Shift/ShiftSuction.cs#L82-L88)하고, 5연쇄마다 잠시 빛을 모은 뒤 파동을 터뜨렸습니다. 인양 속도가 빨라져도 [강가가 흔들리는 시간](Assets/Scripts/Shift/ShiftSuction.cs#L324-L335)은 일정하게 유지합니다. 상단 정보는 고정하고 움직임 줄이기를 켜면 대기와 흔들림을 생략합니다.
 
 [Windows에서 5·10·15연쇄와 중도 정산을 검사한 코드](Assets/Tests/Title/WeekPlayCheck.cs#L436-L496)
 
@@ -59,7 +59,7 @@ long delivered = (long)before.delivered + haul.collected - previous.collected;
 
 처음에는 지정한 경로를 따라야 조작을 배울 수 있지만, 두 번째 플레이부터는 같은 안내가 방해가 됐습니다. 그래서 **첫 인양의 성공 여부를 저장 기록에 남기고, 다시 배우기는 별도 선택으로 분리**했습니다.
 
-- [경로 판정](Assets/Scripts/Harvest/HaulRules.cs#L204-L213)에서 네 칸의 순서를 검사하고, [인양 확정 시점](Assets/Scripts/Harvest/HaulRules.cs#L395-L410)에도 경로를 확인합니다. 틀려도 기회가 차감되지 않습니다.
+- [경로 판정](Assets/Scripts/Harvest/HaulRules.cs#L205-L214)에서 네 칸의 순서를 검사하고, [인양 확정 시점](Assets/Scripts/Harvest/HaulRules.cs#L402-L418)에도 경로를 확인합니다. 틀려도 기회가 차감되지 않습니다.
 - [저장 성공 후](Assets/Scripts/Save/SaveService.cs#L130-L152)에만 완료 상태가 적용됩니다. 이후에는 자유롭게 인양하고, [튜토리얼 다시 하기](Assets/Scripts/Title/TitleController.cs#L430-L431)를 선택하면 첫 안내부터 시작합니다.
 
 [테스트](Assets/Tests/Harvest/Editor/HaulRulesTests.cs#L42-L79)에서 두 칸만 연결한 경우, 역순으로 연결한 경우, 올바른 경로를 그렸지만 저장에 실패한 경우를 각각 재현했습니다. 정상 저장 후에는 게임을 다시 열어 역순 인양도 가능한지 확인했습니다.
@@ -80,7 +80,7 @@ Assert.AreEqual(0, service.Current.shifts[0].actionId);
 
 ### 3. 교체할 물품을 고르는 순간 품삯이 차감됐다
 
-물품을 비교하다가 실수로 구매가 확정되는 문제를 발견했습니다. [`PreviewExchange`](Assets/Scripts/Shift/ShiftMarket.cs#L163-L181)에서는 반납할 칸과 예상 비용만 보여 주고, **교체 버튼을 눌렀을 때만** [구매 규칙](Assets/Scripts/Harvest/MarketRules.cs#L141-L156)을 실행합니다. [저장에 성공한 뒤](Assets/Scripts/Shift/ShiftMarket.cs#L183-L205) 장착 화면을 갱신하고 효과음을 재생합니다.
+물품을 비교하다가 실수로 구매가 확정되는 문제를 발견했습니다. [`PreviewExchange`](Assets/Scripts/Shift/ShiftMarket.cs#L166-L184)에서는 반납할 칸과 예상 비용만 보여 주고, **교체 버튼을 눌렀을 때만** [구매 규칙](Assets/Scripts/Harvest/MarketRules.cs#L140-L154)을 실행합니다. [저장에 성공한 뒤](Assets/Scripts/Shift/ShiftMarket.cs#L186-L210) 장착 화면을 갱신하고 효과음을 재생합니다.
 
 [Windows 입력 테스트](Assets/Tests/Title/WeekPlayCheck.cs#L351-L366)에서 두 물품을 번갈아 선택한 뒤 취소해도 40닢이 유지됐습니다. 다시 열어 10닢짜리 물품의 교체를 확정했을 때만 30닢으로 바뀌었습니다.
 
@@ -89,11 +89,6 @@ Assert.AreEqual(0, service.Current.shifts[0].actionId);
 음악만 끄고 노 젓는 소리와 버튼 효과음은 남길 수 있어야 했습니다. [전체·배경음악·효과음의 믹서 파라미터](Assets/Scripts/Title/TitleController.cs#L597-L620)를 분리했습니다. 0%에서는 믹서 값을 −80 dB로 낮추고 [해당 소스에 음소거](Assets/AfterRiver/TitleMotion/HarborOpening.cs#L68-L72)를 적용했습니다.
 
 [오디오 검사](Assets/Tests/Title/TitlePlayCheck.cs#L149-L173)에서는 음악과 효과음이 각각 올바른 그룹에 연결돼 있는지, 음량 조합에 따라 각 소스의 `mute` 값이 달라지는지 확인합니다.
-
-## 다음 개선 방향
-
-- **영혼 등장일과 대화의 일치 여부 자동 검사**　첫날에 본 달토끼가 이튿날에야 말을 거는 문제를 고쳐, [첫날 호리병 안에서 나는 소리로 대화를 시작](Assets/Scripts/Shift/ShiftEncounters.cs#L28-L42)하게 했습니다. 현재 등장일은 데이터의 `firstDay`에, 대화는 날짜별 코드에 있습니다. 두 곳을 수정할 때 다시 어긋나지 않도록 각 영혼의 첫 대화일과 등장일을 비교하는 테스트를 추가할 계획입니다.
-- **장기 연쇄를 반영한 경제 재검증**　7일차에 돈이 과하게 남아 계약을 열나흘로 늘리고 일별 할당과 시련을 조정했습니다. [기존 448판 측정](Docs/Phase12/README.md)은 3연쇄 제한이 있을 때의 결과입니다. 같은 시드에서 연쇄 조합과 품삯 조합의 일별 잔액, 정산 시점, 완주율을 다시 비교할 계획입니다.
 
 ## 실행과 검증
 
